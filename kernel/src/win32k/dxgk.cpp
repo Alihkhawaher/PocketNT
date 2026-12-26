@@ -466,12 +466,40 @@ static void frame_done(u64 p, Thread* th) {
     }
 }
 
+// Memory for a frame, of an earlier one of the same size if there is one: new memory for each has to be cleared by
+// Linux first, a page at a time.
+static std::shared_ptr<Frame> new_frame(size_t pixels) {
+    static auto& mu = *new std::mutex;  // never destroyed: frames may outlive everything
+    static auto& spare = *new std::vector<std::vector<u32>>;
+    auto f = std::shared_ptr<Frame>(new Frame, [](Frame* old) {
+        if (!old->pixels.empty()) {
+            std::lock_guard lk(mu);
+            if (spare.size() >= 4) spare.erase(spare.begin());
+            spare.push_back(std::move(old->pixels));
+        }
+        delete old;
+    });
+    if (!pixels) return f;
+    {
+        std::lock_guard lk(mu);
+        for (auto& s : spare)
+            if (s.size() == pixels) {
+                f->pixels = std::move(s);
+                std::swap(s, spare.back());
+                spare.pop_back();
+                break;
+            }
+    }
+    f->pixels.resize(pixels);
+    return f;
+}
+
 // A present to DirectComposition. The token at 0x168 {model, ...} says how: 2 is a frame of a swap
 // chain {fence value@0x178, surface handle@0x180}, 7 the end of drawing on the surfaces' texture.
 static NTSTATUS present_composed(Thread* th, u64 p, u32 flags, const std::shared_ptr<Object>& src, bool rgba) {
     u32 model = *gp<u32>(p + 0x168);
     auto& a = src->what;
-    auto f = std::make_shared<Frame>();
+    auto f = new_frame(model == 2 ? size_t(a.width) * a.height : 0);
     f->width = static_cast<i32>(a.width);
     f->height = static_cast<i32>(a.height);
     if (model == 7) {
@@ -491,8 +519,6 @@ static NTSTATUS present_composed(Thread* th, u64 p, u32 flags, const std::shared
     if (u32 n = *gp<u32>(p + 0x494); n && n <= 16 && last && last->width == f->width && last->height == f->height && !last->pixels.empty()) {
         f->pixels = last->pixels;
         parts.assign(gp<Rect>(p + 0x498), gp<Rect>(p + 0x498) + n);
-    } else {
-        f->pixels.resize(size_t(a.width) * a.height);
     }
     for (Rect r : parts) {
         r = intersect(r, {0, 0, f->width, f->height});
