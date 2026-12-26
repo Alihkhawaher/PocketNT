@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Tried on a Galaxy A71 5G (Exynos 980, Mali-G76, Android 13, Linux 4.19) with Windows 11 24H2.
+
+- **The GPU draws on phones whose driver has only Vulkan 1.1**, and where it cannot export memory.
+- **Google Chrome starts**, also maximized, and on processors before ARMv8.3 JavaScript no longer crashes.
+- **Video is smooth**: YouTube in Chrome shows every picture at 480p on that phone, where it showed one in two seconds without
+  the GPU. Programs find the display through DXGI and are told when its next picture begins, a frame gives its place in the queue back, and
+  windows are put together beside the program that draws.
+- **The time costs little**: programs read the performance counter from the processor, without a system call.
+
 ## 0.1.5
 
 Faster, and lighter on the phone.

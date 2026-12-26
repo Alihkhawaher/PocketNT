@@ -256,14 +256,21 @@ otherwise programs get WARP. The app first runs `pntgpu --probe`, which opens th
 is needed and draws a picture into shared memory. If that fails, crashes or hangs, it starts Windows with
 `POCKETNT_GPU=0`.
 
+Where the driver has only Vulkan 1.1 (`g_old` in `server.cpp`: Mali-G76), render passes and framebuffers stand in for
+dynamic rendering, all state is part of the pipelines, and what the driver lacks is done otherwise: dual source blending in
+two passes, instance divisors by a draw for each instance, BC1 to BC7 decoded on upload. A driver that exports no memory gets
+some of Linux' own to import, from `/dev/ion` (Linux 4.12 to 5.10).
+
 **Presenting.** There is no DWM. A frame is copied into the window's surface, for both the blt
 and the flip model. Trees of DirectComposition visuals are drawn by the process that made them
-into an overlay of its window (`dcomp.cpp`). A visual can also belong to another process than the
+into an overlay of its window (`dcomp.cpp`). This happens on a thread of its own, so that a present does not wait for it, and
+  only what has changed goes to the screen. A visual can also belong to another process than the
 window, as in Chromium, whose GPU process draws for the browser's windows.
 
 Known limits:
 
 - There is no Direct3D 12 on the GPU, and none of 9: both draw on the processor.
+- On Vulkan 1.1 drivers that do not count what is streamed out (Mali-G76), `DrawAuto` draws nothing.
 - The GPU driver does not share textures between processes, has no pipeline statistics, counts
   stream output for stream 0 only, does not copy the stencil half of a depth buffer, and cannot
   read BC6H and BC7 images back. The PowerVR GPU lacks these two formats, so they are decoded
