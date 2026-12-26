@@ -6,6 +6,8 @@
 #include "afd.hpp"
 
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <netinet/udp.h>
@@ -91,7 +93,7 @@ struct Request {
 };
 
 struct Net {
-    std::mutex mu;
+    std::recursive_mutex mu;  // recursive: what is done under it may let go of a file for good, see afd_closed()
     std::list<std::shared_ptr<Request>> requests;
     std::vector<std::weak_ptr<Endpoint>> selects;
     int wake = -1;
@@ -690,6 +692,29 @@ const Option* option_of(u32 level, u32 name) {
     return nullptr;
 }
 
+// How good an address is to connect to: those with a route first, then by the precedence RFC 6724 gives their prefix.
+int preference(sockaddr_storage a, socklen_t len) {
+    int rank = 35;  // IPv4
+    if (a.ss_family == AF_INET6) {
+        auto& v6 = reinterpret_cast<sockaddr_in6&>(a);
+        const u8* b = v6.sin6_addr.s6_addr;
+        if (!v6.sin6_port) v6.sin6_port = htons(9);
+        rank = IN6_IS_ADDR_LOOPBACK(&v6.sin6_addr)            ? 50
+               : IN6_IS_ADDR_V4MAPPED(&v6.sin6_addr)          ? 35
+               : b[0] == 0x20 && b[1] == 0x02                 ? 30
+               : b[0] == 0x20 && b[1] == 0x01 && !b[2] && !b[3] ? 5
+               : (b[0] & 0xFE) == 0xFC                        ? 3
+                                                              : 40;
+    } else if (!reinterpret_cast<sockaddr_in&>(a).sin_port) {
+        reinterpret_cast<sockaddr_in&>(a).sin_port = htons(9);
+    }
+    const int s = ::socket(a.ss_family, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (s < 0) return rank;
+    const bool route = ::connect(s, reinterpret_cast<sockaddr*>(&a), len) == 0;  // sends nothing
+    ::close(s);
+    return route ? 100 + rank : rank;
+}
+
 NTSTATUS transport_ioctl(const Io& io, Endpoint& ep, u64 in, u32 in_len, u64 out, u32 out_len) {
     // {Type, Level, IoControlCode, BOOLEAN EndpointIoctl, InputBuffer, InputBufferLength}
     if (in_len < 0x20) return st::INVALID_PARAMETER;
@@ -745,12 +770,34 @@ NTSTATUS transport_ioctl(const Io& io, Endpoint& ep, u64 in, u32 in_len, u64 out
             reinterpret_cast<sockaddr_in&>(a).sin_port = 0;
             return done(io, st::SUCCESS, address_out(a, out, out_len));
         }
+        case 0xC8000019: {  // SIO_ADDRESS_LIST_SORT {int count; {sockaddr_in6*; int length}[]}: the best to connect to first
+            if (data_len < 8) return st::INVALID_PARAMETER;
+            struct Entry {
+                u64 address, length;
+            };
+            const u64 count = *gp<u32>(data);
+            if (count > (data_len - 8) / sizeof(Entry)) return st::INVALID_PARAMETER;
+            if (out_len < 8 + count * sizeof(Entry)) return st::BUFFER_TOO_SMALL;
+            std::vector<std::pair<int, Entry>> all;
+            for (u64 i = 0; i < count; ++i) {
+                const Entry e = *gp<Entry>(data + 8 + i * sizeof(Entry));
+                sockaddr_storage a;
+                socklen_t len;
+                if (static_cast<u32>(e.length) < 16 || !address_in(e.address, a, len)) return st::INVALID_PARAMETER;
+                all.push_back({preference(a, len), e});
+            }
+            std::stable_sort(all.begin(), all.end(), [](auto& x, auto& y) { return x.first > y.first; });
+            *gp<u32>(out) = static_cast<u32>(count);
+            for (u64 i = 0; i < count; ++i) *gp<Entry>(out + 8 + i * sizeof(Entry)) = all[i].second;
+            return done(io, st::SUCCESS, 8 + count * sizeof(Entry));
+        }
         case 0x4004747B: {  // SIO_IDEAL_SEND_BACKLOG_QUERY
             if (out_len < 4) return st::BUFFER_TOO_SMALL;
             *gp<u32>(out) = 0x10000;
             return done(io, st::SUCCESS, 4);
         }
         case 0x9800000C: case 0x98000010: case 0x9800000F: case 0x88000009:  // UDP reset reports, loopback fast path
+        case 0x98000011: case 0x98000017:  // the first retransmission's time, how often to acknowledge: Linux decides
             return done(io, st::SUCCESS);
         default: break;
     }
@@ -862,7 +909,7 @@ bool afd_cancel(const std::shared_ptr<File>& f, u64 iosb, Thread* thread) {
         auto& all = net().requests;
         for (auto it = all.begin(); it != all.end();) {
             auto& r = *it;
-            if (r->file.lock() == f && (!iosb || r->iosb == iosb) && (!thread || r->thread.lock().get() == thread)) {
+            if (!r->file.owner_before(f) && !f.owner_before(r->file) && (!iosb || r->iosb == iosb) && (!thread || r->thread.lock().get() == thread)) {
                 found.push_back(r);
                 it = all.erase(it);
             } else {
@@ -932,7 +979,9 @@ NTSTATUS afd_ioctl(Call& c, const std::shared_ptr<File>& f, u64 event, u64 apc, 
             if (in_len < 4 + 16) return st::INVALID_PARAMETER;
             Buffers b;
             if (out && out_len) b.v.push_back({gp<void>(out), out_len}), b.total = out_len;
-            u64 at = in + (*gp<u16>(in + 2) == 2 || *gp<u16>(in + 2) == kWinInet6 ? 2 : 4);
+            auto family_at = [&](u64 o) { return in_len >= o + 16 && (*gp<u16>(in + o) == 2 || *gp<u16>(in + o) == kWinInet6); };
+            // Or a TRANSPORT_ADDRESS {ULONG count = 1; USHORT length; the address}, for a socket bound to any address.
+            u64 at = in + (family_at(2) ? 2 : !family_at(4) && *gp<u32>(in + 4) == 1 && family_at(10) ? 10 : 4);
             return connect_to(io, ep, at, b);
         }
         case 2: {  // AFD_START_LISTEN {BOOLEAN SanActive; ULONG Backlog; BOOLEAN DelayedAcceptance}
@@ -1168,6 +1217,33 @@ NTSTATUS afd_ioctl(Call& c, const std::shared_ptr<File>& f, u64 event, u64 apc, 
             return done(io, st::SUCCESS);
         }
         case 39: return done(io, st::SUCCESS);
+        case 44: {  // AFD_ADDRESS_LIST_QUERY {USHORT family} -> TRANSPORT_ADDRESS {LONG count; {USHORT length; address}[]}
+            if (out_len < 4) return st::BUFFER_TOO_SMALL;
+            const u16 wanted = in_len >= 2 ? *gp<u16>(in) : 0;
+            PN_TRACE("[net] addresses of family %u, %u bytes in, room for %u", wanted, in_len, out_len);
+            ifaddrs* list = nullptr;
+            if (getifaddrs(&list) != 0) return net_status(errno);
+            u32 count = 0, at = 4;
+            bool all = true;
+            for (ifaddrs* i = list; i; i = i->ifa_next) {
+                if (!i->ifa_addr || !(i->ifa_flags & IFF_UP) || i->ifa_flags & IFF_LOOPBACK) continue;
+                const int family = i->ifa_addr->sa_family;
+                if (family != AF_INET && family != AF_INET6) continue;
+                if (wanted && wanted != (family == AF_INET ? 2 : kWinInet6)) continue;
+                const u32 size = family == AF_INET ? sizeof(sockaddr_in) : sizeof(sockaddr_in6);
+                ++count;
+                if (at + 2 + size > out_len) all = false;
+                if (!all) continue;
+                sockaddr_storage a{};
+                std::memcpy(&a, i->ifa_addr, size);
+                address_out(a, out + at + 2, size);
+                *gp<u16>(out + at) = static_cast<u16>(size - 2);  // the family is not counted
+                at += 2 + size;
+            }
+            freeifaddrs(list);
+            *gp<u32>(out) = count;
+            return done(io, all ? st::SUCCESS : st::BUFFER_OVERFLOW, at);  // some only want to know how many there are
+        }
         case 43: case 45: {  // address and routing changes: there are none to report
             auto r = io.make();
             r->attempt = [](NTSTATUS& s, u64&, NTSTATUS end) {

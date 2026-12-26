@@ -15,6 +15,7 @@
     <string name="language_title">Welcome to PocketNT</string>
     <string name="language_about">Run Windows on Arm programs on your phone. Which language should Windows have?</string>
     <string name="language_note">To change it later, Windows has to be installed again.</string>
+    <string name="language_untested">%1$s (not tested yet)</string>
     <string name="again_title">Install Windows again</string>
     <string name="again_about">Windows starts from new. What is on the desktop and in Documents, Downloads, Pictures, Music and Videos stays. Installed programs and settings are removed.</string>
     <string name="again_back">Back to Windows</string>
@@ -84,7 +85,7 @@
     <string name="error_gone">Microsoft no longer offers this file. Try the other version below, or use the ESD file if you have it.</string>
     <string name="error_space">There is not enough space: %1$s are needed, %2$s are free.</string>
     <string name="error_space_button">Storage settings</string>
-    <string name="error_other_file">PocketNT cannot use this file. It needs an ESD file of Windows 11 %1$s or %2$s for Arm, in English or Simplified Chinese; \"Copy link\" has its address.</string>
+    <string name="error_other_file">PocketNT cannot use this file. It needs an ESD file of Windows 11 %1$s or %2$s for Arm, in English, Simplified Chinese or Arabic; \"Copy link\" has its address.</string>
     <string name="error_damaged">The file is damaged. Please download it again.</string>
     <string name="error_open">The file cannot be opened.</string>
     <string name="error_no_chooser">This phone has no app to choose files with.</string>

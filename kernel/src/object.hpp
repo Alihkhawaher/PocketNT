@@ -131,6 +131,7 @@ public:
     std::shared_ptr<Object> get(u64 handle);
     bool entry(u64 handle, HandleEntry& out);
     NTSTATUS close(u64 handle);
+    bool holds(const Object* obj);
 
 private:
     std::mutex mu_;

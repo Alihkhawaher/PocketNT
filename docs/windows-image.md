@@ -19,8 +19,10 @@ Creation Tool downloads the same files when it makes installation media.
 | --- | --- | --- | --- |
 | 26H2 | English | [6.44 GB](http://dl.delivery.mp.microsoft.com/filestreamingservice/files/a59019b7-e04b-4a43-8182-4b30dbd9e1f2/26300.10251.261209-2346.26h2_ge_release_svc_refresh_CLIENTCONSUMER_RET_A64FRE_en-us.esd) | `72a1aa95966f4b077f97a048dcdbdc09166a9bb0b8a43effd384f3976783c77a` |
 | 26H2 | Chinese (Simplified) | [6.66 GB](http://dl.delivery.mp.microsoft.com/filestreamingservice/files/46ffa33a-ee7f-4ca7-83c8-1505e8816c76/26300.10251.261209-2346.26h2_ge_release_svc_refresh_CLIENTCONSUMER_RET_A64FRE_zh-cn.esd) | `b67c917daca0104ec1c01e35048f569026539d7f4ed082997d9200b7b055a795` |
+| 26H2 | Arabic, not tested | [6.40 GB](http://dl.delivery.mp.microsoft.com/filestreamingservice/files/de43fd8e-d02d-4b22-be2e-6fa35c8bc643/26300.10251.261209-2346.26h2_ge_release_svc_refresh_CLIENTCONSUMER_RET_A64FRE_ar-sa.esd) | `718d317583ab6503a5bb588c8a299886cc4dc0e3358687e8f08dc6d822d994b6` |
 | 24H2 | English | [4.53 GB](http://dl.delivery.mp.microsoft.com/filestreamingservice/files/37acc189-7f4f-4e07-976c-1cf0a099ec79/26100.4349.250607-1500.ge_release_svc_refresh_CLIENTCONSUMER_RET_A64FRE_en-us.esd) | `c01b6f474c772093159b63fb3a168d2666556b223d288f67efc37c4fbaeddd25` |
 | 24H2 | Chinese (Simplified) | [4.73 GB](http://dl.delivery.mp.microsoft.com/filestreamingservice/files/e8cb0820-53b3-437e-b13d-e4f133a4a686/26100.4349.250607-1500.ge_release_svc_refresh_CLIENTCONSUMER_RET_A64FRE_zh-cn.esd) | `4b6ba0b441faf2efc0424497714482167f77e3c87d5a53713e262ef0d83c6926` |
+| 24H2 | Arabic, not tested | [4.47 GB](http://dl.delivery.mp.microsoft.com/filestreamingservice/files/b5103e1b-986f-4e22-aa36-f6766749953a/26100.4349.250607-1500.ge_release_svc_refresh_CLIENTCONSUMER_RET_A64FRE_ar-sa.esd) | SHA-1: `31b37f282fa1fe5b8ea8cb2613069ce624230013` |
 
 The app takes these files only, and checks every byte before it installs: the server's connection is not encrypted.
 ISO files are not supported.

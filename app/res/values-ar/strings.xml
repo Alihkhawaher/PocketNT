@@ -13,6 +13,7 @@
     <string name="language_title">مرحباً بك في PocketNT</string>
     <string name="language_about">شغّل برامج ويندوز المخصصة لمعالجات Arm على هاتفك. بأي لغة تريد ويندوز؟</string>
     <string name="language_note">لتغييرها لاحقاً يجب تثبيت ويندوز من جديد.</string>
+    <string name="language_untested">%1$s (لم تُختبر بعد)</string>
     <string name="again_title">تثبيت ويندوز من جديد</string>
     <string name="again_about">يبدأ ويندوز من جديد. يبقى ما على سطح المكتب وفي المستندات والتنزيلات والصور والموسيقى والفيديو، وتُزال البرامج المثبتة والإعدادات.</string>
     <string name="again_back">العودة إلى ويندوز</string>
@@ -82,7 +83,7 @@
     <string name="error_gone">لم تعد مايكروسوفت تقدم هذا الملف. جرّب الإصدار الآخر أدناه، أو استخدم ملف ESD إن كان لديك.</string>
     <string name="error_space">المساحة غير كافية: المطلوب %1$s والمتاح %2$s.</string>
     <string name="error_space_button">إعدادات التخزين</string>
-    <string name="error_other_file">لا يستطيع PocketNT استخدام هذا الملف. يحتاج إلى ملف ESD لويندوز 11 %1$s أو %2$s لمعالجات Arm، بالإنجليزية أو الصينية المبسطة؛ وعنوانه في \"نسخ الرابط\".</string>
+    <string name="error_other_file">لا يستطيع PocketNT استخدام هذا الملف. يحتاج إلى ملف ESD لويندوز 11 %1$s أو %2$s لمعالجات Arm، بالإنجليزية أو الصينية المبسطة أو العربية؛ وعنوانه في \"نسخ الرابط\".</string>
     <string name="error_damaged">الملف تالف. نزّله مرة أخرى.</string>
     <string name="error_open">لا يمكن فتح الملف.</string>
     <string name="error_no_chooser">لا يوجد على هذا الهاتف تطبيق لاختيار الملفات.</string>

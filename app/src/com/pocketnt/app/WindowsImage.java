@@ -41,10 +41,15 @@ final class WindowsImage {
                     "72a1aa95966f4b077f97a048dcdbdc09166a9bb0b8a43effd384f3976783c77a"),
             new WindowsImage(NEWEST, BUILD_26H2, "zh", "46ffa33a-ee7f-4ca7-83c8-1505e8816c76", "zh-cn", 6661209114L,
                     "b67c917daca0104ec1c01e35048f569026539d7f4ed082997d9200b7b055a795"),
+            new WindowsImage(NEWEST, BUILD_26H2, "ar", "de43fd8e-d02d-4b22-be2e-6fa35c8bc643", "ar-sa", 6404823326L,
+                    "718d317583ab6503a5bb588c8a299886cc4dc0e3358687e8f08dc6d822d994b6"),
             new WindowsImage(OLDER, BUILD_24H2, "en", "37acc189-7f4f-4e07-976c-1cf0a099ec79", "en-us", 4527171158L,
                     "c01b6f474c772093159b63fb3a168d2666556b223d288f67efc37c4fbaeddd25"),
             new WindowsImage(OLDER, BUILD_24H2, "zh", "e8cb0820-53b3-437e-b13d-e4f133a4a686", "zh-cn", 4734426500L,
                     "4b6ba0b441faf2efc0424497714482167f77e3c87d5a53713e262ef0d83c6926"),
+            // Microsoft's catalogue of that time has SHA-1 sums only.
+            new WindowsImage(OLDER, BUILD_24H2, "ar", "b5103e1b-986f-4e22-aa36-f6766749953a", "ar-sa", 4474231756L,
+                    "31b37f282fa1fe5b8ea8cb2613069ce624230013"),
     };
 
     final String version;   // as Microsoft calls it
@@ -52,17 +57,19 @@ final class WindowsImage {
     final String name;      // of the language, in the language itself
     final String url;
     final long size;
-    private final String stem, sha256;
+    final boolean tested;   // the app offers one that is not, but never chooses it itself
+    private final String stem, sum;  // SHA-256, or SHA-1 with its 40 digits
 
-    private WindowsImage(String version, String build, String language, String id, String culture, long size, String sha256) {
-        boolean chinese = language.equals("zh");
+    private WindowsImage(String version, String build, String language, String id, String culture, long size, String sum) {
+        boolean chinese = language.equals("zh"), arabic = language.equals("ar");
         this.version = version;
         this.language = language;
-        this.name = chinese ? "简体中文" : "English";
+        this.name = chinese ? "简体中文" : arabic ? "العربية" : "English";
         this.url = SERVER + id + "/" + build + culture + ".esd";
         this.size = size;
-        this.stem = "Windows11-" + version + "-Arm64-" + (chinese ? "Chinese-Simplified" : "English");
-        this.sha256 = sha256;
+        this.stem = "Windows11-" + version + "-Arm64-" + (chinese ? "Chinese-Simplified" : arabic ? "Arabic" : "English");
+        this.sum = sum;
+        this.tested = !arabic;
     }
 
     /** The one with this many bytes, which differ for all of them; null for a file that is none of them. */
@@ -247,7 +254,7 @@ final class WindowsImage {
     void check(Context ctx, Uri file, Progress progress) throws IOException, InterruptedException {
         MessageDigest d;
         try {
-            d = MessageDigest.getInstance("SHA-256");
+            d = MessageDigest.getInstance(sum.length() == 40 ? "SHA-1" : "SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new IOException(e);
         }
@@ -264,7 +271,7 @@ final class WindowsImage {
         }
         StringBuilder hex = new StringBuilder();
         for (byte x : d.digest()) hex.append(String.format("%02x", x));
-        if (!hex.toString().equals(sha256)) throw new Damaged();
+        if (!hex.toString().equals(sum)) throw new Damaged();
     }
 
     /** From here on it is a file like any other in the folder. */

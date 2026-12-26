@@ -35,8 +35,8 @@
 #include "nsi.hpp"
 #include "pcw.hpp"
 #include "mmcss.hpp"
-#include "token.hpp"
 #include "sound.hpp"
+#include "token.hpp"
 
 namespace pn {
 
@@ -517,7 +517,7 @@ static NTSTATUS fill_file_info(File* f, u32 cls, u64 buf, u32 len, u32& written)
             return st::SUCCESS;
         }
         case 7: if (!need(4)) return st::INFO_LENGTH_MISMATCH; *gp<u32>(buf) = 0; return st::SUCCESS;  // FileEaInformation
-        case 8: if (!need(4)) return st::INFO_LENGTH_MISMATCH; *gp<u32>(buf) = f->access; return st::SUCCESS;
+        case 8: if (!need(4)) return st::INFO_LENGTH_MISMATCH; *gp<u32>(buf) = file_rights(f->access); return st::SUCCESS;
         case 9: {  // FileNameInformation
             u32 n = static_cast<u32>(name_no_drive.size() * 2);
             written = 4 + n;
@@ -593,7 +593,7 @@ static NTSTATUS fill_file_info(File* f, u32 cls, u64 buf, u32 len, u32& written)
                 *gp<u64>(buf + 48) = sb.st_size;
                 *gp<u32>(buf + 56) = bi.FileAttributes;
                 *gp<u32>(buf + 64) = static_cast<u32>(sb.st_nlink);
-                *gp<u32>(buf + 68) = f->access;
+                *gp<u32>(buf + 68) = file_rights(f->access);
             }
             return st::SUCCESS;
         }

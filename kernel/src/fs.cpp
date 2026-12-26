@@ -2,6 +2,8 @@
 
 #include <dirent.h>
 #include <sys/stat.h>
+#include <sys/inotify.h>
+#include <sys/statfs.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -83,15 +85,81 @@ static std::u16string fold(std::u16string s) {
     return s;
 }
 
+// inotify hears nothing of what others do behind FUSE, as in the phone's shared storage.
+static bool on_disk(const char* path) {
+    struct statfs fs;
+    return statfs(path, &fs) == 0 && fs.f_type != 0x65735546 /*FUSE*/;
+}
+
 // The names in a directory, for as long as its modification time stands. Most lookups are for
 // files that are not there, and System32 has thousands that are.
+//
+// An installer changes a directory with every file it adds or takes away. So a large one is watched, and only
+// what changed is brought up to date.
 struct Listing {
     timespec changed{};
+    dev_t dev = 0;
+    ino_t ino = 0;
     bool settled = false;  // read long enough after the last change to have it all
-    std::unordered_map<std::u16string, std::string> names;
+    bool twins = false;    // there are names that differ in case only
+    int watch = -1;
+    std::unordered_map<std::u16string, std::string> names;  // folded, and as they are
+
+    void add(const char* name) {
+        auto [it, fresh] = names.emplace(fold(widen(name)), name);
+        if (!fresh && it->second != name) twins = true;
+    }
+    bool read(const char* dir) {
+        names.clear();
+        twins = false;
+        DIR* d = opendir(dir);
+        if (!d) return false;
+        while (dirent* e = readdir(d)) add(e->d_name);
+        closedir(d);
+        return true;
+    }
 };
 static std::mutex g_listings_mu;
 static std::unordered_map<std::string, Listing> g_listings;
+static std::unordered_map<int, std::string> g_watched;  // the directory of each watch
+static int g_watcher = -1;
+constexpr size_t kLarge = 300;  // names, from which on a directory is watched
+
+static void unwatch(Listing& l) {
+    if (l.watch < 0) return;
+    inotify_rm_watch(g_watcher, l.watch);
+    g_watched.erase(l.watch);
+    l.watch = -1;
+    l.settled = false;
+}
+
+// Brings the listings of watched directories up to date. The host's kernel queues what happened as it happens.
+static void hear_changes() {
+    if (g_watched.empty()) return;
+    alignas(inotify_event) char buf[16384];
+    for (ssize_t n; (n = ::read(g_watcher, buf, sizeof buf)) > 0;) {
+        for (char* p = buf; p < buf + n;) {
+            auto* e = reinterpret_cast<inotify_event*>(p);
+            p += sizeof *e + e->len;
+            if (e->mask & IN_Q_OVERFLOW) {
+                for (auto& [dir, l] : g_listings) unwatch(l);
+                return;
+            }
+            auto w = g_watched.find(e->wd);
+            if (w == g_watched.end()) continue;
+            Listing& l = g_listings[w->second];
+            if (e->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED | IN_UNMOUNT)) {
+                unwatch(l);
+            } else if (e->mask & (IN_CREATE | IN_MOVED_TO)) {
+                l.add(e->name);
+            } else if (l.twins) {
+                unwatch(l);
+            } else {
+                l.names.erase(fold(widen(e->name)));
+            }
+        }
+    }
+}
 
 // Finds the entry of dir whose name matches comp case-insensitively.
 static bool find_entry(const std::string& dir, const std::string& comp, std::string& out) {
@@ -101,21 +169,40 @@ static bool find_entry(const std::string& dir, const std::string& comp, std::str
         out = comp;
         return true;
     }
-    if (stat(dir.empty() ? "/" : dir.c_str(), &sb) != 0) return false;
+    const char* path = dir.empty() ? "/" : dir.c_str();
+    if (stat(path, &sb) != 0) return false;
     std::u16string want = fold(widen(comp));
     std::lock_guard lk(g_listings_mu);
-    if (g_listings.size() > 512) g_listings.clear();
+    hear_changes();
+    if (g_listings.size() > 512) {
+        for (auto& [d, l] : g_listings) unwatch(l);
+        g_listings.clear();
+    }
     Listing& l = g_listings[dir];
-    if (!l.settled || l.changed.tv_sec != sb.st_mtim.tv_sec || l.changed.tv_nsec != sb.st_mtim.tv_nsec) {
+    if (l.watch >= 0 && (l.dev != sb.st_dev || l.ino != sb.st_ino)) unwatch(l);  // another directory by that name
+    if (l.watch < 0 && (!l.settled || l.changed.tv_sec != sb.st_mtim.tv_sec || l.changed.tv_nsec != sb.st_mtim.tv_nsec)) {
+        // The watch comes first: what happens while the directory is read is then heard after it.
+        if (l.names.size() >= kLarge && on_disk(path)) {
+            if (g_watcher < 0) g_watcher = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+            if (g_watcher >= 0)
+                l.watch = inotify_add_watch(g_watcher, path, IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR);
+            if (l.watch >= 0) {
+                // One directory has one watch, also when two paths lead there.
+                std::string& whose = g_watched[l.watch];
+                if (auto other = g_listings.find(whose); !whose.empty() && whose != dir && other != g_listings.end()) other->second.watch = -1, other->second.settled = false;
+                whose = dir;
+            }
+        }
         timespec now;
         clock_gettime(CLOCK_REALTIME, &now);
+        l.dev = sb.st_dev;
+        l.ino = sb.st_ino;
         l.changed = sb.st_mtim;
         l.settled = (now.tv_sec - sb.st_mtim.tv_sec) * 1000000000ll + now.tv_nsec - sb.st_mtim.tv_nsec > 50000000;
-        l.names.clear();
-        DIR* d = opendir(dir.empty() ? "/" : dir.c_str());
-        if (!d) return false;
-        while (dirent* e = readdir(d)) l.names.emplace(fold(widen(e->d_name)), e->d_name);
-        closedir(d);
+        if (!l.read(path)) {
+            unwatch(l);
+            return false;
+        }
     }
     auto it = l.names.find(want);
     if (it == l.names.end()) return false;

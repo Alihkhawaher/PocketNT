@@ -145,7 +145,7 @@ void end_members(Job* job, u32 status, i32 but);  // all but the process with th
 void unref(Job* job);
 
 // Processes. By their Windows process id; null if there is none (any more).
-std::shared_ptr<Process> open_process(u64 pid);
+std::shared_ptr<Process> open_process(u64 pid, bool ended = false);  // ended: also one that is only held
 // System processes whose work the kernel does. They only have a name and an id.
 struct StandIn {
     u64 pid, parent;

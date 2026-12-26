@@ -167,9 +167,12 @@ void say(const std::string& line) {
 // ---- composing ----------------------------------------------------------------------------
 
 u32 mix(u32 s, u32 d, u32 a) {
-    u32 rb = ((s & 0xFF00FF) * a + (d & 0xFF00FF) * (255 - a)) / 255 & 0xFF00FF;
-    u32 g = ((s & 0xFF00) * a + (d & 0xFF00) * (255 - a)) / 255 & 0xFF00;
-    return rb | g;
+    // Two channels at a time, each with 16 bits for itself; divided by 255 so that none spills into another.
+    auto two = [&](u32 x, u32 y) {
+        const u32 v = x * a + y * (255 - a) + 0x800080;
+        return (v + (v >> 8 & 0xFF00FF)) >> 8 & 0xFF00FF;
+    };
+    return two(s & 0xFF00FF, d & 0xFF00FF) | two(s >> 8 & 0xFF, d >> 8 & 0xFF) << 8;
 }
 
 void copy_window(Window* w, const Rect& r0) {

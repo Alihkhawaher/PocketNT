@@ -151,5 +151,7 @@ bool theme_loader();  // whether this process is the one doing it
 // A thread or a process of the session ended: its windows, classes, menus... go (window.cpp).
 void thread_gone(u32 tid);
 void process_gone(u32 pid);
+bool desktop_or_station(u64 handle);  // whether it is the handle of one
+void leaving();  // before process_gone for this process: its other threads get no user lock any more
 
 }  // namespace pn::win32k

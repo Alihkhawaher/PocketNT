@@ -376,10 +376,10 @@ void input_line(const std::string& line) {
         std::function<void(Window*, int)> show = [&](Window* w, int depth) {
             for (Window* k = w->first_child(); k; k = k->next()) {
                 const Rect &r = k->rect(), &cl = k->client();
-                PN_INFO("[tree] %*s%llx %s '%s' %d,%d %dx%d client %d,%d %dx%d style %x ex %x%s%s layered %x surface %d", depth * 2, "",
+                PN_INFO("[tree] %*s%llx %s '%s' %d,%d %dx%d client %d,%d %dx%d style %x ex %x%s%s layered %x surface %d%s", depth * 2, "",
                         k->hwnd, narrow(k->cls ? str(k->cls->name) : u"").c_str(), narrow(k->title()).c_str(), r.left,
                         r.top, r.width(), r.height(), cl.left, cl.top, cl.width(), cl.height(), k->style(), k->exstyle(),
-                        k->visible() ? "" : " hidden", k->has_shape ? " shaped" : "", k->layered, k->surf != nullptr);
+                        k->visible() ? "" : " hidden", k->has_shape ? " shaped" : "", k->layered, k->surf != nullptr, k->glass ? " glass" : "");
                 show(k, depth + 1);
             }
         };

@@ -522,7 +522,7 @@ std::vector<Cell*> processes() {
     return out;
 }
 
-std::shared_ptr<Process> open_process(u64 pid) {
+std::shared_ptr<Process> open_process(u64 pid, bool ended) {
     for (const StandIn& s : stand_ins) {
         if (s.pid != pid) continue;
         auto p = std::make_shared<Process>();
@@ -536,6 +536,9 @@ std::shared_ptr<Process> open_process(u64 pid) {
     Guard g;
     for (Cell* c : processes())
         if (c->pid == pid) return std::static_pointer_cast<Process>(proxy(c));
+    // A process that ended keeps its id while somebody has a handle to it.
+    for (Cell* c = ended ? state().cells : nullptr; c; c = c->next)
+        if (c->type == ObjType::Process && c->pid == pid && c->holders) return std::static_pointer_cast<Process>(proxy(c));
     return nullptr;
 }
 

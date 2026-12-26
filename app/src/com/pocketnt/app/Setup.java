@@ -96,6 +96,7 @@ final class Setup {
             language = traditional ? "en" : l.getLanguage();
         }
         image = WindowsImage.of(WindowsImage.NEWEST, language);
+        if (!image.tested && !prefs.contains("windows language")) image = WindowsImage.of(WindowsImage.NEWEST, "en");
         // A download of the older version that is under way goes on.
         if (image.part(activity) == 0 && image.other().part(activity) > 0) image = image.other();
     }
@@ -156,7 +157,7 @@ final class Setup {
             if (!WindowsImage.ALL[i].version.equals(image.version)) continue;
             RadioButton b = new RadioButton(activity);
             b.setId(i + 1);
-            b.setText(WindowsImage.ALL[i].name);
+            b.setText(WindowsImage.ALL[i].tested ? WindowsImage.ALL[i].name : string(R.string.language_untested, WindowsImage.ALL[i].name));
             b.setTextColor(Color.WHITE);
             b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
             b.setMinHeight(dp(48));

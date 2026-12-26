@@ -26,6 +26,10 @@ bool valid_protection(u32 prot) {
     return base && !(base & (base - 1)) && !(prot & ~0x7FFu);
 }
 
+// PAGE_TARGETS_INVALID and PAGE_TARGETS_NO_UPDATE, one bit: which addresses of code indirect calls may go to. Programs
+// that write code pass it (V8 does); no process here has that guard.
+static u32 without_targets(u32 prot) { return prot & 0xF0 ? prot & ~0x40000000u : prot; }
+
 int host_prot(u32 p) {
     if (p & PAGE_GUARD) return PROT_NONE;
     switch (p & 0xFF) {
@@ -235,6 +239,7 @@ NTSTATUS AddressSpace::join_placeholders(u64 start, u64 size) {
 NTSTATUS AddressSpace::allocate(u64& base, u64& size, u32 type, u32 prot, const VmPlacement& where) {
     if (!size) return invalid_param(4);
     if (!(type & (MEM_COMMIT | MEM_RESERVE | MEM_RESET))) return invalid_param(5);
+    prot = without_targets(prot);
     if (!valid_protection(prot)) return st::INVALID_PAGE_PROTECTION;
     if (type & MEM_RESET) return st::SUCCESS;  // Contents may be discarded; keeping them is valid.
     std::lock_guard lk(mu_);
@@ -381,6 +386,7 @@ static bool detach_from_file(u64 start, u64 end, int prot) {
 }
 
 NTSTATUS AddressSpace::protect(u64& base, u64& size, u32 prot, u32& old_prot) {
+    prot = without_targets(prot);
     if (!valid_protection(prot)) return st::INVALID_PAGE_PROTECTION;
     std::lock_guard lk(mu_);
     u64 start = align_down(base, kPage);

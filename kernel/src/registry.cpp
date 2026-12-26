@@ -970,6 +970,13 @@ void registry_init(const std::string& root, const std::u16string& user_sid) {
     set_dword(*chrome, u"RendererAppContainerEnabled", 0);
     set_dword(*chrome, u"BackgroundModeEnabled", 0);
 
+    // What Windows writes here as it starts. Installers read it to choose their files, letter by letter.
+    RegNode* vars = system.get();
+    for (const std::u16string& k : {widen(set), std::u16string(u"Control"), std::u16string(u"Session Manager"), std::u16string(u"Environment")})
+        vars = &ensure(*vars, k, false);
+    set_sz(*vars, u"PROCESSOR_ARCHITECTURE", u"ARM64");
+    set_sz(*vars, u"NUMBER_OF_PROCESSORS", widen(std::to_string(g_config.cpus)));
+
     // The name server that answers with Android's resolver (nt/dns.cpp).
     RegNode* tcp = system.get();
     for (const std::u16string& k : {widen(set), std::u16string(u"Services"), std::u16string(u"Tcpip"), std::u16string(u"Parameters")})

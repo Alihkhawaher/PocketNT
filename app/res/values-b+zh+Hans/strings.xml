@@ -11,6 +11,7 @@
     <string name="language_title">欢迎使用 PocketNT</string>
     <string name="language_about">在手机上运行 Windows on Arm 程序。您想用哪种语言的 Windows？</string>
     <string name="language_note">以后要更换语言，需要重新安装 Windows。</string>
+    <string name="language_untested">%1$s（尚未测试）</string>
     <string name="again_title">重新安装 Windows</string>
     <string name="again_about">Windows 会恢复成全新的。桌面、文档、下载、图片、音乐和视频里的文件会保留，安装过的程序和设置会被清除。</string>
     <string name="again_back">返回 Windows</string>
