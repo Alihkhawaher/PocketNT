@@ -633,12 +633,12 @@ NTSYS(NtDCompositionSynchronize) { return st::SUCCESS; }
 // NtDCompositionGetFrameStatistics({last frame, rate {60, 1}, now, frequency, next frame}* out, ...)
 NTSYS(NtDCompositionGetFrameStatistics) {
     if (u64 p = c.arg(0)) {
-        u64 now = now_ns() / 100, frame = 10000000 / 60;
+        u64 now = performance_counter(), second = performance_frequency(), frame = second / 60;
         *gp<u64>(p) = now / frame * frame;
         *gp<u32>(p + 8) = 60;
         *gp<u32>(p + 0xC) = 1;
         *gp<u64>(p + 0x10) = now;
-        *gp<u64>(p + 0x18) = 10000000;
+        *gp<u64>(p + 0x18) = second;
         *gp<u64>(p + 0x20) = (now / frame + 1) * frame;
     }
     return st::SUCCESS;
