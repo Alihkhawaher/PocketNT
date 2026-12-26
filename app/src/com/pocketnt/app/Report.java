@@ -4,19 +4,15 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.ApplicationExitInfo;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.File;
 import java.io.IOException;
@@ -33,7 +29,6 @@ import java.util.Locale;
  * web addresses are taken out.
  */
 final class Report {
-    private static final String NEW_ISSUE = "https://github.com/everettjf/PocketNT/issues/new";
     private static final int HEAD = 8000, TAIL = 24000;  // of the log; GitHub takes 65536 characters
 
     private Report() { }
@@ -57,23 +52,10 @@ final class Report {
         s.setBackgroundColor(0xFF0A1530);
         s.addView(t);
         new AlertDialog.Builder(a).setTitle(R.string.report_title).setView(s)
-                .setPositiveButton(R.string.report_github, (d, w) -> {
-                    a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("PocketNT", "```\n" + report + "\n```"));
-                    Toast.makeText(a, R.string.report_copied, Toast.LENGTH_LONG).show();
-                    Help.open(a, form(a));
-                })
-                .setNeutralButton(R.string.report_share, (d, w) -> a.startActivity(Intent.createChooser(
+                .setPositiveButton(R.string.report_share, (d, w) -> a.startActivity(Intent.createChooser(
                         new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "PocketNT")
                                 .putExtra(Intent.EXTRA_TEXT, report), null)))
                 .setNegativeButton(R.string.close, null).show();
-    }
-
-    /** The project's form for a phone, with the lines about the phone filled in. */
-    private static String form(Context ctx) {
-        return Uri.parse(NEW_ISSUE).buildUpon().appendQueryParameter("template", "device.yml")
-                .appendQueryParameter("phone", phone() + ", Android " + Build.VERSION.RELEASE)
-                .appendQueryParameter("chip", chip() + ", " + Gpu.name())
-                .appendQueryParameter("version", Updates.version(ctx)).build().toString();
     }
 
     private static String phone() {

@@ -4,6 +4,7 @@
 #include "../boot.hpp"
 #include "../log.hpp"
 #include "../syscall.hpp"
+#include "bidi.hpp"
 #include "draw.hpp"
 #include "window.hpp"
 
@@ -251,7 +252,7 @@ void draw_frame(Window* w) {
             }
             bx = caption_buttons(p, w, x1, y0);
         }
-        p.text(Rect{tx, y0, bx - dp(4), y0 + dp(23)}, tx, y0 + dp(4), w->title(), ink);
+        p.text(Rect{tx, y0, bx - dp(4), y0 + dp(23)}, tx, y0 + dp(4), as_seen(w->title()), ink);
         y0 += dp(23);
     }
     if (style & WS_MINIMIZE) return;

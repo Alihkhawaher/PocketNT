@@ -19,6 +19,8 @@
 // written to the BMP file POCKETNT_SCREEN when it has changed.
 #include "host.hpp"
 
+#include "blend.hpp"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -236,16 +238,8 @@ void lay_over(Window* w, const Rect& r0) {
     const Rect at = w->client();
     if (w->over)
         for (i32 y = r.top; y < std::min(r.bottom, at.top + w->over_h); ++y) {
-            const u32* from = w->over + size_t(y - at.top) * w->over_w - at.left;
-            u32* to = frame_pixels() + size_t(y) * g_to.w;
-            for (i32 x = r.left; x < std::min(r.right, at.left + w->over_w); ++x) {
-                u32 s = from[x], a = s >> 24;
-                if (a == 255) to[x] = s;
-                else if (s) {
-                    u32 d = to[x], k = 256 - a - (a >> 7);
-                    to[x] = s + (((d & 0xFF00FF) * k >> 8 & 0xFF00FF) | ((d >> 8 & 0xFF00FF) * k & 0xFF00FF00));
-                }
-            }
+            const u32* from = w->over + size_t(y - at.top) * w->over_w + (r.left - at.left);
+            over_row(frame_pixels() + size_t(y) * g_to.w + r.left, from, std::min(r.right, at.left + w->over_w) - r.left);
         }
     std::vector<Window*> kids;
     for (Window* k = w->first_child(); k; k = k->next()) kids.push_back(k);

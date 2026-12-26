@@ -11,6 +11,7 @@
     <string name="language_title">欢迎使用 PocketNT</string>
     <string name="language_about">在手机上运行 Windows on Arm 程序。您想用哪种语言的 Windows？</string>
     <string name="language_note">以后要更换语言，需要重新安装 Windows。</string>
+    <string name="language_untested">%1$s（尚未测试）</string>
     <string name="again_title">重新安装 Windows</string>
     <string name="again_about">Windows 会恢复成全新的。桌面、文档、下载、图片、音乐和视频里的文件会保留，安装过的程序和设置会被清除。</string>
     <string name="again_back">返回 Windows</string>
@@ -23,7 +24,10 @@
     <string name="agree_read">查看条款</string>
 
     <string name="get_title">获取 Windows 11</string>
-    <string name="get_about">Windows 11 专业版 %1$s（Arm），%2$s。这是 PocketNT 支持的版本。</string>
+    <string name="get_about">Windows 11 专业版 %1$s（Arm），%2$s。</string>
+    <string name="get_newest">这是当前版本。这个版本的 PocketNT 还没有用它测试过。</string>
+    <string name="get_older">推荐：这个版本的 PocketNT 是用它测试的。它是较旧的版本，微软不再为它提供更新。</string>
+    <string name="get_other">改用 %1$s（%2$s）</string>
     <string name="get_change">更改语言</string>
     <string name="get_download">从微软下载</string>
     <string name="get_download_about">%1$s，建议使用 Wi-Fi</string>
@@ -69,10 +73,10 @@
     <string name="ready_open">打开桌面</string>
 
     <string name="error_connection">无法连接微软的服务器。已下载的部分会保留。</string>
-    <string name="error_gone">微软不再提供这个文件。新版 PocketNT 可能提供其他文件；如果您有这个 ESD 文件，也可以直接使用。</string>
+    <string name="error_gone">微软不再提供这个文件。可以在下面改用另一个版本；如果您有 ESD 文件，也可以直接使用。</string>
     <string name="error_space">空间不足：需要 %1$s，可用 %2$s。</string>
     <string name="error_space_button">存储设置</string>
-    <string name="error_other_file">PocketNT 不能使用这个文件。需要 Windows 11 %1$s（Arm）的 ESD 文件，英文或简体中文版；点“复制链接”可以得到下载地址。</string>
+    <string name="error_other_file">PocketNT 不能使用这个文件。需要 Windows 11 %1$s 或 %2$s（Arm）的 ESD 文件，英文或简体中文版；点“复制链接”可以得到下载地址。</string>
     <string name="error_damaged">文件已损坏，请重新下载。</string>
     <string name="error_open">无法打开这个文件。</string>
     <string name="error_no_chooser">这台手机上没有可以选择文件的应用。</string>
@@ -149,4 +153,38 @@
     <string name="update_turn_on">开启自动检查</string>
     <string name="old_title">PocketNT 需要 Android 12 或更高版本</string>
     <string name="old_about">这台设备是 Android %1$s。升级到 Android 12 或更高版本后，就可以使用 PocketNT。</string>
+    <string name="bar_programs">获取程序</string>
+    <string name="bar_features">Windows 功能</string>
+    <string name="program_browser">浏览网页</string>
+    <string name="program_video">播放视频和音乐</string>
+    <string name="program_text">编辑文本</string>
+    <string name="program_archives">打开 ZIP 等压缩文件</string>
+    <string name="program_there">已安装</string>
+    <string name="program_size">%1$d MB</string>
+    <string name="program_about">将从 %1$s 下载（约 %2$d MB），然后安装到 Windows。安装时最多需要 %3$d MB 可用空间，完成后会释放一部分。</string>
+    <string name="program_get">安装</string>
+    <string name="program_again">重新安装</string>
+    <string name="program_loading">正在下载…</string>
+    <string name="program_space">手机可用空间不足：大约需要 %1$d MB。</string>
+    <string name="program_failed">%1$s 未安装</string>
+    <string name="program_broken">下载不完整，请重试。</string>
+    <string name="features_keep">保存</string>
+    <string name="features_usual">推荐设置</string>
+    <string name="features_restart">重新启动 Windows 后生效。Windows 中打开的程序将被关闭。</string>
+    <string name="feature_install">安装和卸载程序</string>
+    <string name="feature_install_about">用于 MSI 安装包</string>
+    <string name="feature_packages">新式应用</string>
+    <string name="feature_packages_about">用于 MSIX 或 APPX 应用包</string>
+    <string name="feature_look">窗口外观</string>
+    <string name="feature_look_about">主题和颜色</string>
+    <string name="feature_health">系统信息和事件日志</string>
+    <string name="feature_health_about">用于检查或管理 Windows 的程序</string>
+    <string name="feature_devices">发现网络设备</string>
+    <string name="feature_devices_about">附近的电视、媒体服务器等</string>
+    <string name="feature_reports">错误报告</string>
+    <string name="feature_reports_about">程序崩溃时 Windows 收集详细信息</string>
+    <string name="feature_place">位置和电话</string>
+    <string name="feature_place_about">很少有程序需要；大多数无需开启</string>
+    <string name="feature_fingerprint">指纹和人脸登录</string>
+    <string name="feature_fingerprint_about">仅限 Windows，不使用手机的传感器</string>
 </resources>

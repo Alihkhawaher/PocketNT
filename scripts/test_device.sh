@@ -59,11 +59,18 @@ if command -v zig >/dev/null; then
     guest known -luser32 tests/guest/src/known.rc
     guest sharing
     guest hotkeys -luser32
+    guest maximize -luser32
     guest look -lgdi32 -luser32
     guest dpi -lgdi32 -luser32
     guest winhooks -luser32
     guest gpu -ld3d11 -ld3dcompiler_47 -ldxguid
     guest direct3d -ld3d12 -ld3d9 -ldxgi -ld3dcompiler_47 -luser32 -lgdi32
+    guest clock -lapi-ms-win-core-realtime-l1-1-1
+    guest display -ldxgi -luser32
+    guest video -ld3d11 -ld3dcompiler_47 -ldxguid -luuid
+    guest textscale -luser32 -lgdi32
+    guest placement -luser32
+    guest profile -luserenv -ladvapi32
     guest sound -lole32 -lwinmm -luser32 -lmf -lmfplat -lmfuuid -ldsound -ldxguid -luuid
 else
     echo "zig is not installed: the graphics and gpu tests use the programs that are on the device, if any"

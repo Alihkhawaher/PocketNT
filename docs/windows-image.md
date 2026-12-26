@@ -6,6 +6,9 @@ license terms apply to it.
 
 ## One version, one kind of file
 
+This modified build also offers **24H2, build 26100.4349**, which it is tested with, and both versions in Arabic (26H2 in Arabic is not
+tested). `WindowsImage.java` has the addresses and SHA-256 sums. What follows is about PocketNT itself.
+
 PocketNT is made for **Windows 11 Pro 26H2, build 26300.10251**, the version Microsoft offers now, and tested as a whole with it.
 Other versions are not supported.
 

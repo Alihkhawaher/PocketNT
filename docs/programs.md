@@ -7,6 +7,14 @@ everything in a program works. [Tell us](https://github.com/everettjf/PocketNT/i
 
 Last tested with PocketNT 0.1.4 and Windows 11 26H2 (English).
 
+## With one tap
+
+**Get programs** in the bar installs Google Chrome, VLC, Notepad++ and 7-Zip. The app downloads each from its maker's own site and
+unpacks it inside Windows ([get.cmd](../app/res/raw/get.cmd)), so an installer for Intel processors is no obstacle, and puts it on
+the desktop and in Start. Everything but Chrome, which is always the newest, is checked against a known SHA-256. Chrome installed
+this way does not update itself: install it again for a newer one. It says that it is *managed by your organization*: that is PocketNT, which
+sets two of its policies ([registry.cpp](../kernel/src/registry.cpp)), and nobody else has a hand in it.
+
 ## With windows
 
 | Program | Version | What to get |

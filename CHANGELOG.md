@@ -1,5 +1,28 @@
 # Changelog
 
+## Technlov 0.1.7
+
+A modified build of PocketNT 0.1.4, not an official release. Tested with Windows 11 24H2.
+
+- **Get programs**: Google Chrome, VLC, Notepad++ and 7-Zip are installed with one tap, from their makers' own sites, also where
+  the installer is a program for Intel processors.
+- **Windows features**: choose what Windows does beside running programs, by what it is good for. What is off starts no services.
+- The app in Arabic. Windows 11 24H2 beside 26H2, and an Arabic Windows: titles and menus join their letters and run from right to left.
+- Printing's and network discovery's services start.
+- **Google Chrome starts maximized**, and on processors before ARMv8.3 JavaScript no longer crashes. Without a GPU it drew one
+  picture in two seconds; now a composed frame gives its place in the queue back.
+- The taskbar goes away while a program fills the whole screen, as a video in full screen does.
+- **VLC works as it comes.** The GPU driver speaks Direct3D 11.1 and has the video interface, which video players ask for; it
+  decodes no video yet, so they do that on the processor. And VLC's window opens to the size of the video.
+- Programs made with Qt, VLC among them, no longer show half-size letters with wide gaps.
+- **Windows keeps the user's own folder.** After a program such as Edge had loaded the profile, Windows went on with a temporary one:
+  File Explorer said that `C:\Users\TEMP\Desktop` is unavailable, and what programs saved could be lost. A Windows that has it is
+  put right at its next start, with what programs have saved in the temporary folders.
+- **Video is smoother**: with the GPU, YouTube in Chrome shows 27 to 30 of 30 pictures a second at 480p on a Galaxy A71 5G (24H2). Programs find
+  the display through DXGI and are told when its next picture begins, and windows are put together beside the program that draws.
+- **The time costs little**: programs read the performance counter from the processor, without a system call.
+- The keyboard has more time to come by itself after a tap on a text field, for slower phones.
+
 ## 0.1.4
 
 The GPU of more phones. Until now Direct3D 11 was drawn by the GPU only on phones with a PowerVR like the Pixel 10's; on others the

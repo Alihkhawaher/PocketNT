@@ -14,6 +14,8 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.SpannableString;
+import android.text.style.RelativeSizeSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
@@ -130,10 +132,7 @@ public final class MainActivity extends PanelActivity {
         askedForStorage = false;
         if (Environment.isExternalStorageManager() && panel != null && session.running() && !session.kernel.hasDriveD())
             new AlertDialog.Builder(this).setMessage(R.string.drive_about)
-                    .setPositiveButton(R.string.drive_restart, (d, w) -> {
-                        session.stop();
-                        launch(null);
-                    })
+                    .setPositiveButton(R.string.drive_restart, (d, w) -> restart())
                     .setNegativeButton(R.string.later, null).show();
     }
 
@@ -175,6 +174,7 @@ public final class MainActivity extends PanelActivity {
     private void showDesktop() {
         showPanel();
         barButton(R.string.bar_keyboard, () -> panel.toggleKeyboard());
+        barButton(R.string.bar_programs, () -> Programs.show(this, session.kernel.root()));
         barButton(R.string.bar_own_window, this::popOut);
         barButton(R.string.bar_shortcut, () -> {
             Session.Window w = session.frontWindow();
@@ -183,6 +183,7 @@ public final class MainActivity extends PanelActivity {
         });
         View storage = barButton(R.string.bar_storage, this::askForStorage);
         storage.setVisibility(Environment.isExternalStorageManager() ? View.GONE : View.VISIBLE);
+        barButton(R.string.bar_features, () -> Services.show(this));
         barButton(R.string.bar_again, () -> showSetup(false, true));
         barButton(R.string.bar_log, this::showLog);
         barButton(R.string.help, () -> Help.show(this));
@@ -208,6 +209,19 @@ public final class MainActivity extends PanelActivity {
         if (panel == null) return;
         int[] size = isShown() ? desktopSize() : new int[] {0, 0};
         session.showDesktop(size[0], size[1], edge());
+    }
+
+    /** Ends Windows and starts it again. */
+    void restart() {
+        session.stop();
+        launch(null);
+    }
+
+    /** An entry of a list: what it is, and below in small letters more about it. */
+    static CharSequence twoLines(String first, String second) {
+        SpannableString s = new SpannableString(first + "\n" + second);
+        s.setSpan(new RelativeSizeSpan(0.75f), first.length() + 1, s.length(), 0);
+        return s;
     }
 
     /** Has Windows run, and starts a program if there is one to start. */

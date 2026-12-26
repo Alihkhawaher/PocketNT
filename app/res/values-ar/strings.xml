@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone">الهاتف</string>
+
+    <!-- Buttons in many places -->
+    <string name="cancel">إلغاء</string>
+    <string name="close">إغلاق</string>
+    <string name="later">لاحقاً</string>
+    <string name="next">متابعة</string>
+    <string name="back">رجوع</string>
+
+    <!-- Setup: the language -->
+    <string name="language_title">مرحباً بك في PocketNT</string>
+    <string name="language_about">شغّل برامج ويندوز المخصصة لمعالجات Arm على هاتفك. بأي لغة تريد ويندوز؟</string>
+    <string name="language_note">لتغييرها لاحقاً يجب تثبيت ويندوز من جديد.</string>
+    <string name="language_untested">%1$s (لم تُختبر بعد)</string>
+    <string name="again_title">تثبيت ويندوز من جديد</string>
+    <string name="again_about">يبدأ ويندوز من جديد. يبقى ما على سطح المكتب وفي المستندات والتنزيلات والصور والموسيقى والفيديو، وتُزال البرامج المثبتة والإعدادات.</string>
+    <string name="again_back">العودة إلى ويندوز</string>
+
+    <!-- Setup: the license -->
+    <string name="agree_title">قبل أن تبدأ</string>
+    <string name="agree_windows">يحتاج PocketNT إلى ويندوز 11 من مايكروسوفت، وهو ليس جزءاً من هذا التطبيق.</string>
+    <string name="agree_space">يحتاج الإعداد إلى %1$s من المساحة الفارغة. لديك %2$s.</string>
+    <string name="agree_box">لدي رخصة ويندوز 11 وأوافق على شروط ترخيص مايكروسوفت.</string>
+    <string name="agree_first">وافق على الشروط للمتابعة.</string>
+    <string name="agree_read">قراءة الشروط</string>
+
+    <!-- Setup: the file -->
+    <string name="get_title">الحصول على ويندوز 11</string>
+    <string name="get_about">Windows 11 Pro %1$s لمعالجات Arm،‏ %2$s.</string>
+    <string name="get_newest">هذا هو الإصدار الحالي، ولم تُختبر هذه النسخة من PocketNT معه بعد.</string>
+    <string name="get_older">موصى به: اختُبرت هذه النسخة من PocketNT معه. وهو إصدار أقدم لم تعد مايكروسوفت تحدّثه.</string>
+    <string name="get_other">استخدام %1$s بدلاً منه (%2$s)</string>
+    <string name="get_change">تغيير اللغة</string>
+    <string name="get_download">التنزيل من مايكروسوفت</string>
+    <string name="get_download_about">%1$s، يُفضّل عبر Wi-Fi</string>
+    <string name="get_download_button">تنزيل وتثبيت</string>
+    <string name="get_part_about">يوجد %1$s من %2$s على هذا الهاتف</string>
+    <string name="get_part_button">استكمال</string>
+    <string name="get_here">موجود على هذا الهاتف</string>
+    <string name="get_here_about">%1$s، %2$s</string>
+    <string name="get_here_button">تثبيت</string>
+    <string name="get_own">لدي ملف ESD</string>
+    <string name="get_own_about">نُزّل على كمبيوتر مثلاً</string>
+    <string name="get_own_link">نسخ الرابط</string>
+    <string name="get_own_button">اختيار ملف</string>
+    <string name="get_tar">استيراد rootfs.tar</string>
+    <string name="link_copied">نُسخ رابط ملف مايكروسوفت.</string>
+    <string name="metered_title">استخدام بيانات الجوال؟</string>
+    <string name="metered_about">قد يكلفك هذا الاتصال مالاً. سيُنزَّل %1$s.</string>
+    <string name="metered_button">تنزيل</string>
+    <string name="other_file_title">Windows 11 %1$s</string>
+    <string name="other_file_about">اخترت %1$s، لكن هذا الملف هو %2$s. هل تريد تثبيته؟</string>
+    <string name="install">تثبيت</string>
+
+    <!-- Setup: at work -->
+    <string name="work_title">جارٍ إعداد ويندوز</string>
+    <string name="work_about">يمكنك استخدام تطبيقات أخرى أثناء ذلك.</string>
+    <string name="work_download">التنزيل</string>
+    <string name="work_check">فحص الملف</string>
+    <string name="work_install">التثبيت</string>
+    <string name="work_amount">%1$s من %2$s</string>
+    <string name="work_waiting">في انتظار الاتصال…</string>
+    <string name="work_pause">إيقاف مؤقت</string>
+    <string name="discard_title">إيقاف التنزيل؟</string>
+    <string name="discard_about">سيُحذف ما نُزّل حتى الآن. أما الإيقاف المؤقت فيحتفظ به.</string>
+    <string name="discard_button">إيقاف وحذف</string>
+
+    <!-- Setup: done -->
+    <string name="ready_title">ويندوز جاهز</string>
+    <string name="ready_about">يستغرق التشغيل الأول وقتاً أطول قليلاً.</string>
+    <string name="ready_tap">المس للنقر، واضغط مطولاً للنقر بالزر الأيمن</string>
+    <string name="ready_scroll">إصبع واحد للتمرير، وإصبعان للتكبير</string>
+    <string name="ready_bar">المقبض عند الحافة اليسرى يفتح لوحة المفاتيح وغيرها</string>
+    <string name="ready_kept">احتُفظ بملف الإعداد للمرة القادمة: %1$s، %2$s</string>
+    <string name="ready_delete">حذف</string>
+    <string name="ready_deleted">حُذف ملف الإعداد.</string>
+    <string name="ready_open">فتح سطح المكتب</string>
+
+    <!-- Setup: what can go wrong -->
+    <string name="error_connection">لا يوجد اتصال بخادم مايكروسوفت. ما نُزّل محفوظ.</string>
+    <string name="error_gone">لم تعد مايكروسوفت تقدم هذا الملف. جرّب الإصدار الآخر أدناه، أو استخدم ملف ESD إن كان لديك.</string>
+    <string name="error_space">المساحة غير كافية: المطلوب %1$s والمتاح %2$s.</string>
+    <string name="error_space_button">إعدادات التخزين</string>
+    <string name="error_other_file">لا يستطيع PocketNT استخدام هذا الملف. يحتاج إلى ملف ESD لويندوز 11 %1$s أو %2$s لمعالجات Arm، بالإنجليزية أو الصينية المبسطة أو العربية؛ وعنوانه في \"نسخ الرابط\".</string>
+    <string name="error_damaged">الملف تالف. نزّله مرة أخرى.</string>
+    <string name="error_open">لا يمكن فتح الملف.</string>
+    <string name="error_no_chooser">لا يوجد على هذا الهاتف تطبيق لاختيار الملفات.</string>
+    <string name="error_no_browser">لا يوجد متصفح. عنوان الصفحة: %1$s</string>
+    <string name="error_setup">توقف الإعداد: %1$s</string>
+
+    <!-- The bar -->
+    <string name="bar_handle">إظهار الشريط أو إخفاؤه</string>
+    <string name="bar_keyboard">لوحة المفاتيح</string>
+    <string name="bar_own_window">نافذة مستقلة</string>
+    <string name="bar_shortcut">إضافة إلى الشاشة الرئيسية</string>
+    <string name="bar_storage">ملفات الهاتف</string>
+    <string name="bar_again">تثبيت ويندوز من جديد</string>
+    <string name="bar_log">السجل</string>
+    <string name="bar_desktop">إلى سطح المكتب</string>
+    <string name="no_window">افتح برنامجاً أولاً.</string>
+    <string name="no_shortcuts">لا تقبل هذه الشاشة الرئيسية الاختصارات.</string>
+
+    <!-- Windows starts and ends -->
+    <string name="starting">جارٍ تشغيل %1$s…</string>
+    <string name="not_started">تعذر تشغيل ويندوز</string>
+    <string name="lost_title">توقف ويندوز</string>
+    <string name="lost_about">انتهت الجلسة فجأة. التفاصيل في التقرير.</string>
+    <string name="lost_killed">أنهى أندرويد ويندوز، والأرجح لتوفير الذاكرة. قد يفيد إغلاق التطبيقات الأخرى قبل التشغيل التالي.</string>
+    <string name="lost_forbidden">يمنع أندرويد على هذا الهاتف شيئاً يحتاجه PocketNT. أبلغ عن ذلك من فضلك ليُصلَح.</string>
+    <string name="lost_crashed">تعطل PocketNT (الإشارة %1$d). أبلغ عن ذلك من فضلك ليُصلَح.</string>
+    <string name="lost_fatal">لا يستطيع PocketNT المتابعة: %1$s</string>
+    <string name="lost_space">مساحة تخزين الهاتف ممتلئة. يحتاج ويندوز إلى بعض المساحة الفارغة ليعمل.</string>
+    <string name="unfit_pages">يستخدم هذا الهاتف صفحات ذاكرة بحجم %1$d كيلوبايت، ويحتاج ويندوز إلى صفحات بحجم 4 كيلوبايت، لذلك لا يعمل PocketNT هنا.</string>
+    <string name="slow_title">يستغرق هذا أطول من المعتاد</string>
+    <string name="slow_about">ويندوز يعمل، لكن سطح المكتب لم يظهر بعد. قد يطول التشغيل الأول على هاتف بطيء.</string>
+    <string name="slow_wait">متابعة الانتظار</string>
+    <string name="gpu_title">معالج الرسوميات في هذا الهاتف غير مدعوم بعد</string>
+    <string name="gpu_about">يعمل سطح المكتب والبرامج العادية كالمعتاد. أما البرامج التي ترسم بواسطة Direct3D، مثل Edge والألعاب، فهي أبطأ لأن المعالج يرسم بدلاً منه.\n\nيساعدنا التقرير على دعم معالج الرسوميات هذا.</string>
+    <string name="lost_again">التشغيل من جديد</string>
+    <string name="log_title">سجل PocketNT</string>
+    <string name="running">ويندوز يعمل</string>
+    <string name="turn_off">إيقاف التشغيل</string>
+    <string name="channel_setup">الإعداد</string>
+
+    <!-- Files -->
+    <string name="drive_about">سيظهر محرك الأقراص D:‎ عند تشغيل ويندوز من جديد.</string>
+    <string name="drive_restart">إعادة التشغيل الآن</string>
+    <string name="storage_about">يمكن أن تظهر ملفات الهاتف في ويندوز كمحرك الأقراص D:‎، فيستطيع كل برنامج قراءتها وتغييرها. يسمي أندرويد ذلك \"الوصول إلى كل الملفات\".</string>
+    <string name="storage_allow">سماح</string>
+    <string name="storage_not_now">ليس الآن</string>
+    <string name="text_brought">النص الآن في حافظة ويندوز.</string>
+    <string name="open_title">فتح %1$s في ويندوز؟</string>
+    <string name="open_about">تستطيع البرامج تغيير ملفاتك وإرسالها. لا تفتح إلا ما تثق به.</string>
+    <string name="open_button">فتح</string>
+    <string name="file_folder">%1$s ليس ملفاً. لا يمكن مشاركة المجلدات.</string>
+    <string name="file_elsewhere">%1$s ليس على محرك أقراص في ويندوز.</string>
+    <string name="file_unreadable">لا يمكن قراءة الملف.</string>
+
+    <!-- Help: pages on the web -->
+    <string name="help">المساعدة والملاحظات</string>
+    <string name="help_report">الإبلاغ عن مشكلة</string>
+
+    <string name="old_title">يحتاج PocketNT إلى أندرويد 12 أو أحدث</string>
+    <string name="old_about">على هذا الجهاز أندرويد %1$s. يمكن تشغيل PocketNT هنا بعد تحديثه إلى أندرويد 12 أو أحدث.</string>
+
+    <!-- New versions, and the report -->
+    <string name="help_updates">البحث عن إصدار جديد (هذا %1$s)</string>
+    <string name="report_title">راجعه ثم أرسله</string>
+    <string name="report_github">نسخ وفتح GitHub</string>
+    <string name="report_share">مشاركة</string>
+    <string name="report_copied">نُسخ التقرير. الصقه في الحقل الأخير من النموذج.</string>
+    <string name="update_title">صدر PocketNT %1$s</string>
+    <string name="update_about">لديك %1$s. نزّل الإصدار الجديد وافتحه لتثبيته؛ يبقى ويندوز وملفاتك.</string>
+    <string name="update_get">صفحة التنزيل</string>
+    <string name="update_skip">تخطي هذا الإصدار</string>
+    <string name="update_looking">جارٍ البحث عن إصدار جديد…</string>
+    <string name="update_none">لديك أحدث إصدار</string>
+    <string name="update_unknown">لا يمكن الوصول إلى GitHub</string>
+    <string name="update_yours">هذا PocketNT %1$s.</string>
+    <string name="update_is_on">يبحث PocketNT عن إصدار جديد مرة في اليوم.</string>
+    <string name="update_is_off">لا يبحث PocketNT عن إصدارات جديدة من تلقاء نفسه.</string>
+    <string name="update_turn_off">إيقاف</string>
+    <string name="update_turn_on">تشغيل</string>
+    <string name="bar_programs">تنزيل البرامج</string>
+    <string name="bar_features">ميزات ويندوز</string>
+    <string name="program_browser">تصفح الإنترنت</string>
+    <string name="program_video">تشغيل الفيديو والموسيقى</string>
+    <string name="program_text">كتابة النصوص وتحريرها</string>
+    <string name="program_archives">فتح ملفات ZIP المضغوطة وغيرها</string>
+    <string name="program_there">مثبّت</string>
+    <string name="program_size">%1$d م.ب</string>
+    <string name="program_about">سيُنزَّل من %1$s (نحو %2$d م.ب) ثم يُثبَّت في ويندوز. يحتاج التثبيت إلى مساحة خالية تصل إلى %3$d م.ب، ويعود جزء منها بعد الانتهاء.</string>
+    <string name="program_get">تثبيت</string>
+    <string name="program_again">تثبيت من جديد</string>
+    <string name="program_loading">جارٍ التنزيل…</string>
+    <string name="program_space">لا توجد مساحة كافية على الهاتف: المطلوب نحو %1$d م.ب.</string>
+    <string name="program_failed">لم يُثبَّت %1$s</string>
+    <string name="program_broken">لم يكتمل التنزيل. حاول مرة أخرى.</string>
+    <string name="features_keep">حفظ</string>
+    <string name="features_usual">الإعدادات الموصى بها</string>
+    <string name="features_restart">يسري هذا عند إعادة تشغيل ويندوز. سيُغلق كل ما هو مفتوح فيه.</string>
+    <string name="feature_install">تثبيت البرامج وإزالتها</string>
+    <string name="feature_install_about">للبرامج التي تأتي بصيغة MSI</string>
+    <string name="feature_packages">التطبيقات الحديثة</string>
+    <string name="feature_packages_about">للتطبيقات التي تأتي بصيغة MSIX أو APPX</string>
+    <string name="feature_look">مظهر النوافذ</string>
+    <string name="feature_look_about">السمات والألوان</string>
+    <string name="feature_health">معلومات النظام وسجل الأحداث</string>
+    <string name="feature_health_about">للبرامج التي تفحص ويندوز أو تديره</string>
+    <string name="feature_devices">العثور على أجهزة الشبكة</string>
+    <string name="feature_devices_about">التلفزيونات وخوادم الوسائط وغيرها القريبة منك</string>
+    <string name="feature_reports">تقارير الأخطاء</string>
+    <string name="feature_reports_about">يجمع ويندوز التفاصيل عند تعطل برنامج</string>
+    <string name="feature_place">الموقع والهاتف</string>
+    <string name="feature_place_about">قليل من البرامج يحتاجها، ومعظمها يعمل بدونها</string>
+    <string name="feature_fingerprint">الدخول بالبصمة والوجه</string>
+    <string name="feature_fingerprint_about">خاص بويندوز؛ لا يستخدم مستشعر الهاتف</string>
+    <string name="gpu_on">الرسم بمعالج الرسوميات من جديد</string>
+    <string name="gpu_off">الصور غير صحيحة؟ ارسم بدون معالج الرسوميات</string>
+    <string name="gpu_next_start">يسري من التشغيل القادم لويندوز</string>
+</resources>

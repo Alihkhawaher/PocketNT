@@ -409,8 +409,8 @@ NTSYS(NtQuerySystemTime) {
 }
 
 NTSYS(NtQueryPerformanceCounter) {
-    *gp<u64>(c.arg(0)) = interrupt_time_100ns();
-    if (c.arg(1)) *gp<u64>(c.arg(1)) = 10000000;
+    *gp<u64>(c.arg(0)) = performance_counter();
+    if (c.arg(1)) *gp<u64>(c.arg(1)) = performance_frequency();
     return st::SUCCESS;
 }
 

@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <filesystem>
+#include <map>
 #include <set>
 
 #include "boot.hpp"
@@ -518,6 +520,24 @@ static void set_dword(RegNode& n, const char16_t* name, u32 value) {
     n.values.push_back({name, reg::REG_DWORD, std::vector<u8>(p, p + 4)});
 }
 
+// What the user chose: POCKETNT_SERVICES=NAME=start,NAME=start... with 2 at the start, 3 when a program wants it, 4 never.
+static const std::unordered_map<std::u16string, u32>& chosen_services() {
+    static const auto& all = *[] {
+        auto* m = new std::unordered_map<std::u16string, u32>;
+        const char* p = std::getenv("POCKETNT_SERVICES");
+        while (p && *p) {
+            const char* e = std::strchr(p, ',');
+            std::string one = e ? std::string(p, e) : std::string(p);
+            size_t at = one.find('=');
+            if (at != std::string::npos && one.size() == at + 2 && one[at + 1] >= '2' && one[at + 1] <= '4')
+                (*m)[upcase(std::u16string(one.begin(), one.begin() + static_cast<long>(at)))] = static_cast<u32>(one[at + 1] - '0');
+            p = e ? e + 1 : nullptr;
+        }
+        return m;
+    }();
+    return all;
+}
+
 static void fix_service(RegNode& n) {
     if (upcase(n.name) == u"LSM") {
         set_dword(n, u"DelayedAutostart", 1);
@@ -536,7 +556,7 @@ static void fix_service(RegNode& n) {
     if (!start || start->data.size() < 4) return;
     // The kernel does the work of these drivers itself; the service manager cannot see them run.
     static const std::unordered_set<std::u16string> built_in = {u"NSI", u"AFD", u"TDX", u"TCPIP", u"NETBT", u"NETBIOS", u"BFE",
-                                                                u"MUP", u"RDBSS", u"NSIPROXY", u"NPFS", u"KSECDD", u"CNG",
+                                                                u"MUP", u"RDBSS", u"NSIPROXY", u"NPFS", u"KSECDD", u"CNG", u"HTTP",
                                                                 u"SYSTEMEVENTSBROKER"};  // disabled below; the task scheduler does without
     for (auto& v : n.values) {
         if (upcase(v.name) != u"DEPENDONSERVICE") continue;
@@ -564,6 +584,8 @@ static void fix_service(RegNode& n) {
         value = disabled.count(name) ? 4 : 3;  // SERVICE_DISABLED, SERVICE_DEMAND_START
         std::memcpy(start->data.data(), &value, 4);
     }
+    if (auto it = chosen_services().find(name); it != chosen_services().end() && !automatic.count(name))
+        std::memcpy(start->data.data(), &it->second, 4);
     if (account && (type & 0x30)) {
         const std::u16string system = u"LocalSystem";
         auto* p = reinterpret_cast<const u8*>(system.c_str());
@@ -827,7 +849,79 @@ NTSTATUS reg_delete_value(RegNode& n, const std::u16string& name) {
     return 0xC0000034;
 }
 
+namespace {
+
+std::u16string g_user_sid;
+constexpr const char16_t* kUserFolder = u"C:\\Users\\user";
+
+// Copies what is missing in a folder from another one. Nothing there is replaced.
+void copy_missing(const std::filesystem::path& from, const std::filesystem::path& to, bool top) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    std::map<std::u16string, fs::path> have;
+    for (fs::directory_iterator i(to, ec), end; !ec && i != end; i.increment(ec)) have[upcase(widen(i->path().filename().string()))] = i->path();
+    ec.clear();
+    for (fs::directory_iterator i(from, ec), end; !ec && i != end; i.increment(ec)) {
+        const std::string name = i->path().filename().string();
+        const std::u16string up = upcase(widen(name));
+        if (top && up.starts_with(u"NTUSER")) continue;
+        std::error_code e;
+        const fs::file_status kind = i->symlink_status(e);
+        const auto old = have.find(up);
+        const fs::path target = old == have.end() ? to / name : old->second;
+        if (fs::is_directory(kind)) {
+            if (old == have.end()) fs::create_directory(target, e);
+            if (fs::is_directory(target, e)) copy_missing(i->path(), target, false);
+        } else if (fs::is_regular_file(kind) && old == have.end()) {
+            if (!fs::copy_file(i->path(), target, e) || e) fs::remove(target, e);
+            else fs::last_write_time(target, fs::last_write_time(i->path(), e), e);
+        }
+    }
+}
+
+// Versions up to 0.1.4 could not tell the profile service that the person's registry is loaded. It then made a temporary
+// profile each time a program loaded the profile, and left it registered as the person's. Programs have kept their settings
+// there since, and Windows the keys it encrypts passwords with: they go to the person's folder, and that is registered again.
+void leave_temporary_profile(const std::string& root) {
+    RegNode* n = nullptr;
+    const auto parts = split(u"\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\" + g_user_sid);
+    if (!nt_success(walk(parts, parts.size(), false, n))) return;
+    const RegValue* v = reg_value(*n, u"ProfileImagePath");
+    std::u16string path;
+    for (size_t i = 0; v && i + 1 < v->data.size() && (v->data[i] | v->data[i + 1]); i += 2)
+        path += static_cast<char16_t>(v->data[i] | v->data[i + 1] << 8);
+    if (upcase(path) == upcase(kUserFolder)) return;
+    PN_INFO("[registry] the profile was %s", narrow(path).c_str());
+
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    std::vector<std::pair<fs::file_time_type, fs::path>> temporary;  // the newest first, and before them the one in use
+    for (fs::directory_iterator i(root + "/Users", ec), end; !ec && i != end; i.increment(ec)) {
+        const std::u16string name = upcase(widen(i->path().filename().string()));
+        std::error_code e;
+        if ((name != u"TEMP" && !name.starts_with(u"TEMP.")) || !fs::exists(i->path() / "NTUSER.DAT", e)) continue;
+        const bool in_use = upcase(path).ends_with(u"\\" + name);
+        temporary.emplace_back(in_use ? fs::file_time_type::max() : i->last_write_time(e), i->path());
+    }
+    std::sort(temporary.begin(), temporary.end(), [](auto& a, auto& b) { return a.first > b.first; });
+    for (auto& t : temporary) copy_missing(t.second, root + "/Users/user", true);
+
+    const std::u16string folder = std::u16string(kUserFolder) + u'\0';
+    reg_set_value(*n, u"ProfileImagePath", reg::REG_EXPAND_SZ, reinterpret_cast<const u8*>(folder.data()), folder.size() * 2);
+    const u32 state = 0;
+    reg_set_value(*n, u"State", reg::REG_DWORD, reinterpret_cast<const u8*>(&state), sizeof state);
+}
+
+}  // namespace
+
+bool reg_is_users(const RegNode& n) {
+    if (!n.parent || !n.parent->parent || n.parent->parent->parent || upcase(n.parent->name) != u"USER") return false;
+    const std::u16string name = upcase(n.name), own = upcase(g_user_sid);
+    return name == own || name == own + u"_CLASSES";
+}
+
 void registry_init(const std::string& root, const std::u16string& user_sid) {
+    g_user_sid = user_sid;
     std::lock_guard lk(registry_mutex());
     g_root = make_node(u"REGISTRY", false);
     RegNode& machine = ensure(*g_root, u"MACHINE", false);
@@ -864,8 +958,8 @@ void registry_init(const std::string& root, const std::u16string& user_sid) {
     // found through it.
     RegNode* pl = &machine;
     for (const char16_t* k : {u"SOFTWARE", u"Microsoft", u"Windows NT", u"CurrentVersion", u"ProfileList"}) pl = &ensure(*pl, k, false);
-    RegNode& prof = ensure(*pl, user_sid, true);
-    set_sz(prof, u"ProfileImagePath", u"C:\\Users\\user", reg::REG_EXPAND_SZ);
+    RegNode& prof = ensure(*pl, user_sid, false);
+    set_sz(prof, u"ProfileImagePath", kUserFolder, reg::REG_EXPAND_SZ);
     set_dword(prof, u"Flags", 0);
     set_dword(prof, u"State", 0);
 
@@ -919,7 +1013,7 @@ void registry_init(const std::string& root, const std::u16string& user_sid) {
     set_sz(text, u"FriendlyTypeName", u"@%SystemRoot%\\system32\\notepad.exe,-469", reg::REG_EXPAND_SZ);
 
     // Every file can go to Android's programs, from its menu. What no program here opens goes there right away.
-    const bool chinese = g_config.lcid == 0x804;
+    const bool chinese = g_config.lcid == 0x804, arabic = g_config.lcid == 0x401;
     auto to_android = [&](RegNode& type, const char16_t* key, const char16_t* verb, const char16_t* title) -> RegNode& {
         RegNode& shell = ensure(type, u"shell", false);
         RegNode& v = ensure(shell, key, false);
@@ -929,8 +1023,8 @@ void registry_init(const std::string& root, const std::u16string& user_sid) {
         return shell;
     };
     RegNode& all = ensure(*classes, u"*", false);
-    to_android(all, u"PocketNT.Open", u"open", chinese ? u"用 Android 应用打开" : u"Open in Android");
-    to_android(all, u"PocketNT.Share", u"share", chinese ? u"用 Android 分享" : u"Share with Android");
+    to_android(all, u"PocketNT.Open", u"open", chinese ? u"用 Android 应用打开" : arabic ? u"فتح في أندرويد" : u"Open in Android");
+    to_android(all, u"PocketNT.Share", u"share", chinese ? u"用 Android 分享" : arabic ? u"مشاركة عبر أندرويد" : u"Share with Android");
     set_sz(to_android(ensure(*classes, u"Unknown", false), u"PocketNT.Open", u"open", nullptr), u"", u"PocketNT.Open");
     // Without Edge, Android's browser has the web's pages.
     if (access((root + "/Program Files (x86)/Microsoft/Edge/Application/msedge.exe").c_str(), F_OK) != 0)
@@ -965,6 +1059,10 @@ void registry_init(const std::string& root, const std::u16string& user_sid) {
     set_dword(*edge, u"BackgroundModeEnabled", 0);
     set_dword(*edge, u"StartupBoostEnabled", 0);
     set_sz(ensure(ensure(*edge, u"WebView2", false), u"AdditionalBrowserArguments", false), u"*", u"--disable-features=RendererAppContainer");
+    RegNode* chrome = &machine;
+    for (const char16_t* k : {u"SOFTWARE", u"Policies", u"Google", u"Chrome"}) chrome = &ensure(*chrome, k, false);
+    set_dword(*chrome, u"RendererAppContainerEnabled", 0);
+    set_dword(*chrome, u"BackgroundModeEnabled", 0);
 
     // What Windows writes here as it starts. Installers read it to choose their files, letter by letter.
     RegNode* vars = system.get();
@@ -1005,6 +1103,7 @@ void registry_init(const std::string& root, const std::u16string& user_sid) {
     if (first) sh.session_start = sh.end = static_cast<u64>(lseek(g_journal, 0, SEEK_END));
     replay();
     sh.lock.unlock();
+    if (first) leave_temporary_profile(root);
 }
 
 u32 installed_build() {

@@ -7,6 +7,7 @@
 
 #include "../log.hpp"
 #include "../syscall.hpp"
+#include "bidi.hpp"
 #include "draw.hpp"
 #include "menu.hpp"
 
@@ -151,6 +152,13 @@ std::u16string item_label(const MenuItem& x, int* mark) {
     return s;
 }
 
+std::u16string item_shown(const MenuItem& x, int* mark) {
+    int at;
+    std::u16string s = as_seen(item_label(x, &at), &at);
+    if (mark) *mark = at;
+    return s;
+}
+
 char16_t item_mnemonic(const MenuItem& x) {
     int mark;
     std::u16string s = item_label(x, &mark);
@@ -165,7 +173,7 @@ char16_t item_mnemonic(const MenuItem& x) {
 static i32 lay_out(Menu* m, i32 left, i32 top, i32 right) {
     i32 x = left, y = top;
     for (MenuItem& item : m->items) {
-        i32 cx = item.owner_drawn() && item.measured ? item.cx + dp(14) : text_cx(item_label(item)) + dp(14);
+        i32 cx = item.owner_drawn() && item.measured ? item.cx + dp(14) : text_cx(item_shown(item)) + dp(14);
         if (item.separator()) cx = dp(8);
         if (x > left && x + cx > right && right > left) {
             x = left;
@@ -209,7 +217,7 @@ void menu_bar_paint(Painter& p, Window* w, const Rect& bar) {
             p.fill(Rect{r.left + 1, r.top + 1, r.right - 1, r.bottom - 1}, 0xCCE8FF, bar);
         }
         int mark;
-        std::u16string s = item_label(x, &mark);
+        std::u16string s = item_shown(x, &mark);
         u32 px = (x.state & MFS_GRAYED) || !w->nc_active ? 0x6D6D6D : 0;
         p.text(intersect(r, bar), r.left + dp(7), r.top + dp(2), s, px);
         if (m->hot >= 0 && mark >= 0) {  // underlined while the menu is in use

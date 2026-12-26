@@ -267,7 +267,8 @@ GPUs differ, and `pntgpu` makes up for it (`server.cpp`):
 
 **Presenting.** There is no DWM. A frame is copied into the window's surface, for both the blt
 and the flip model. Trees of DirectComposition visuals are drawn by the process that made them
-into an overlay of its window (`dcomp.cpp`). A visual can also belong to another process than the
+into an overlay of its window (`dcomp.cpp`). This happens on a thread of its own, so that a present does not wait for it, and
+  only what has changed goes to the screen. A visual can also belong to another process than the
 window, as in Chromium, whose GPU process draws for the browser's windows.
 
 Known limits:

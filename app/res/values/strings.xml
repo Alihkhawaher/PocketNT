@@ -15,6 +15,7 @@
     <string name="language_title">Welcome to PocketNT</string>
     <string name="language_about">Run Windows on Arm programs on your phone. Which language should Windows have?</string>
     <string name="language_note">To change it later, Windows has to be installed again.</string>
+    <string name="language_untested">%1$s (not tested yet)</string>
     <string name="again_title">Install Windows again</string>
     <string name="again_about">Windows starts from new. What is on the desktop and in Documents, Downloads, Pictures, Music and Videos stays. Installed programs and settings are removed.</string>
     <string name="again_back">Back to Windows</string>
@@ -29,7 +30,10 @@
 
     <!-- Setup: the file -->
     <string name="get_title">Get Windows 11</string>
-    <string name="get_about">Windows 11 Pro %1$s for Arm, %2$s. This is the version PocketNT is made for.</string>
+    <string name="get_about">Windows 11 Pro %1$s for Arm, %2$s.</string>
+    <string name="get_newest">This is the current version. This build of PocketNT is not tested with it yet.</string>
+    <string name="get_older">Recommended: this build of PocketNT is tested with it. It is an older version, which Microsoft no longer updates.</string>
+    <string name="get_other">Use %1$s instead (%2$s)</string>
     <string name="get_change">Change language</string>
     <string name="get_download">Download from Microsoft</string>
     <string name="get_download_about">%1$s, Wi-Fi recommended</string>
@@ -78,10 +82,10 @@
 
     <!-- Setup: what can go wrong -->
     <string name="error_connection">There is no connection to Microsoft\'s server. What was downloaded is kept.</string>
-    <string name="error_gone">Microsoft no longer offers this file. A newer PocketNT may know where to get another. If you have the ESD file, you can use that.</string>
+    <string name="error_gone">Microsoft no longer offers this file. Try the other version below, or use the ESD file if you have it.</string>
     <string name="error_space">There is not enough space: %1$s are needed, %2$s are free.</string>
     <string name="error_space_button">Storage settings</string>
-    <string name="error_other_file">PocketNT cannot use this file. It needs an ESD file of Windows 11 %1$s for Arm, in English or Simplified Chinese; \"Copy link\" has its address.</string>
+    <string name="error_other_file">PocketNT cannot use this file. It needs an ESD file of Windows 11 %1$s or %2$s for Arm, in English, Simplified Chinese or Arabic; \"Copy link\" has its address.</string>
     <string name="error_damaged">The file is damaged. Please download it again.</string>
     <string name="error_open">The file cannot be opened.</string>
     <string name="error_no_chooser">This phone has no app to choose files with.</string>
@@ -166,4 +170,38 @@
     <string name="update_is_off">PocketNT does not look for new versions by itself.</string>
     <string name="update_turn_off">Turn off</string>
     <string name="update_turn_on">Turn on</string>
+    <string name="bar_programs">Get programs</string>
+    <string name="bar_features">Windows features</string>
+    <string name="program_browser">Browse the web</string>
+    <string name="program_video">Play videos and music</string>
+    <string name="program_text">Write and edit text</string>
+    <string name="program_archives">Open ZIP and other archives</string>
+    <string name="program_there">installed</string>
+    <string name="program_size">%1$d MB</string>
+    <string name="program_about">It is downloaded from %1$s (about %2$d MB) and then installed in Windows. Installing needs up to %3$d MB of free space; part of it is free again afterwards.</string>
+    <string name="program_get">Install</string>
+    <string name="program_again">Install again</string>
+    <string name="program_loading">Downloading…</string>
+    <string name="program_space">There is not enough free space on the phone: about %1$d MB are needed.</string>
+    <string name="program_failed">%1$s was not installed</string>
+    <string name="program_broken">The download did not arrive whole. Please try again.</string>
+    <string name="features_keep">Save</string>
+    <string name="features_usual">Recommended</string>
+    <string name="features_restart">This takes effect when Windows starts again. What is open in Windows will be closed.</string>
+    <string name="feature_install">Install and remove programs</string>
+    <string name="feature_install_about">For programs that come as MSI packages</string>
+    <string name="feature_packages">Modern apps</string>
+    <string name="feature_packages_about">For apps that come as MSIX or APPX packages</string>
+    <string name="feature_look">Look of windows</string>
+    <string name="feature_look_about">Themes and colors</string>
+    <string name="feature_health">System information and event log</string>
+    <string name="feature_health_about">For programs that check or manage Windows</string>
+    <string name="feature_devices">Find devices on the network</string>
+    <string name="feature_devices_about">TVs, media servers and others nearby</string>
+    <string name="feature_reports">Error reports</string>
+    <string name="feature_reports_about">Windows collects details when a program crashes</string>
+    <string name="feature_place">Location and phone</string>
+    <string name="feature_place_about">Few programs need it; most work without it</string>
+    <string name="feature_fingerprint">Fingerprint and face sign-in</string>
+    <string name="feature_fingerprint_about">For Windows only; the phone\u2019s own sensor is not used</string>
 </resources>

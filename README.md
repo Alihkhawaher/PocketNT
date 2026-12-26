@@ -2,6 +2,17 @@
 
 # PocketNT
 
+> **This branch is a modified build of PocketNT 0.1.4, changed by Technlov (technlov.com) in December 2026. It is not an official
+> release.** It is the source of the app "PocketNT (Technlov)" 0.1.7, under the same license, GPL-3.0. For the app itself, by
+> everettjf, go to [everettjf/PocketNT](https://github.com/everettjf/PocketNT). The changes are offered there as pull requests.
+>
+> What is different: programs with one tap (Google Chrome, VLC, Notepad++, 7-Zip), Windows features chosen by function, the app in
+> Arabic, Windows 11 24H2 beside 26H2 and an Arabic Windows, a GPU driver that VLC works with, smoother video, and the
+> user's own folder that stays their own. This build is tested with 24H2 only. [CHANGELOG.md](CHANGELOG.md) has the list.
+>
+> Download: [releases of this fork](https://github.com/Alihkhawaher/PocketNT/releases). It has the app id `com.pocketnt.app.test`, so it
+> installs beside the official app, and it looks for its updates here. Problems with this build are not the author's.
+
 **Run Windows on ARM64 programs natively on Android.**
 
 PocketNT is a user-mode NT kernel. It loads unmodified Windows programs and Microsoft's own DLLs

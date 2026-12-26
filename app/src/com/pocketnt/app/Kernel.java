@@ -186,6 +186,7 @@ final class Kernel {
         pb.environment().put("POCKETNT_SCREEN_SIZE", width + "x" + height);
         pb.environment().put("POCKETNT_DPI", String.valueOf(dpi));
         pb.environment().put("POCKETNT_LOG_LIMIT", "2000000");
+        pb.environment().put("POCKETNT_SERVICES", Services.setting(ctx));
         if (Gpu.unfit()) pb.environment().put("POCKETNT_GPU", "0");
         exit = null;
         seen = 0;

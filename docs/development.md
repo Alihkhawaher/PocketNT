@@ -143,6 +143,8 @@ Environment variables for debugging:
 | --- | --- |
 | `POCKETNT_LOGTIME=1` | the time in front of each line, on one clock for all processes |
 | `POCKETNT_STACK=NtService` | who calls this service (needs `-vv`) |
+| `POCKETNT_SLOW=300` | every system call that takes this many milliseconds, and who called it |
+| `POCKETNT_COUNT=10` | every that many seconds, which services each process called most, and how long they took |
 | `POCKETNT_HRTRACE=a.dll,b.dll` | every failing result these modules' status checks see |
 | `POCKETNT_BREAK=a.dll+rva,...` | the registers whenever this code is reached |
 | `POCKETNT_BREAKMEM=1` | with `POCKETNT_BREAK`, also the memory around what `x2` points to |
@@ -156,6 +158,7 @@ Environment variables for debugging:
 | `POCKETNT_SOUND=file.wav` | what programs play goes into this file, not to the speaker |
 | `POCKETNT_GPU_LOG=1` | `pntgpu` logs every command it is given |
 | `POCKETNT_GPU_OLD=1` | `pntgpu` does without what Vulkan 1.1 lacks |
+| `POCKETNT_SERVICES=Themes=4,WerSvc=3` | when services start: 2 with Windows, 3 when a program wants them, 4 never |
 | `POCKETNT_GPU_MEMORY=imported` | this way of sharing memory with the GPU and no other: `exported`, `plain`, `dmabuf` or `imported` |
 | `POCKETNT_GPU_LACKS=null,d24` | the GPU is one without these: `null` descriptors, instance `divisor`, `demote`, 24 bits of depth (`d24`), the block formats 1 to 3 (`bc`), 4 and 5 (`rgtc`), 6 and 7 (`bptc`) |
 
@@ -177,11 +180,18 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `graphics` | Windows with Direct3D (both present models), Direct2D and DirectWrite, and DirectComposition: pixels on the screen, with WARP and with the GPU |
 | `gpu` | 41 scenes, drawn with WARP and with the GPU and compared. `gpu.exe SCENE -v` runs one, `gpu.exe -b` measures frame times |
 | `direct3d` | Direct3D 12 (30 frames) and Direct3D 9 in a window, by WARP |
+| `display` | The display through `QueryDisplayConfig` and DXGI and the pace of `WaitForVBlank` |
+| `maximize` | `SC_MAXIMIZE` sent to a hidden window, with and without the maximized style |
+| `clock` | The performance counter and the precise times, against each other and across threads. `clock.exe x` also measures what asking costs |
 | `sound` | Playing by WASAPI, waveOut, DirectSound and Media Foundation, and what comes out |
 | `forms` | A WinForms and a WPF window, compiled on the device: controls act, pixels are right |
 | `msi` | A package made on the device is installed and removed |
 | `changes` | Directory change notifications, file attributes and times |
 | `sharing` | Share modes, and files that are mapped, run or deleted while open |
+| `video` | A Direct3D device for video, and what 11.1 added: part of a view cleared, constants from an offset |
+| `textscale` | Text under a world transform that enlarges, as Qt draws it |
+| `placement` | `GetWindowPlacement` with a work area smaller than the screen |
+| `profile` | `LoadUserProfile` keeps the person's own profile |
 | `threads` | Suspending, inspecting, redirecting and ending threads |
 | `messages` | Messages between threads and processes, timeouts, programs that hang |
 | `winhooks` | Window hooks, and the hook of the message loop |

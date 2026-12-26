@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * ends in its version; it sends nothing but that request, and the user gets the new one from there. It can be turned off.
  */
 final class Updates {
-    static final String PAGE = "https://github.com/everettjf/PocketNT/releases/latest";
+    static final String PAGE = "https://github.com/Alihkhawaher/PocketNT/releases/latest";
     private static final Pattern TAG = Pattern.compile("/releases/tag/v(\\d+(?:\\.\\d+)*)$");
     private static final long DAY = 24 * 3600 * 1000L;
 
