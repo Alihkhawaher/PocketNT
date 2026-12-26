@@ -446,7 +446,10 @@ NTSYS(NtUserHwndQueryRedirectionInfo) {
 
 // The frame of a flip model swap chain is used up: another one may come, and the program may draw on this
 // one's texture again. Direct3D 12 waits for that by a shared fence {value@0x1E0, handle@0x1F8}.
-static void frame_done(u64 p) {
+// How many frames a device may have under way is counted by a semaphore: PresentLimitSemaphore@0x160. DXGI
+// leaves it out for a swap chain of DirectComposition, though it has waited for the semaphore just before,
+// on the same thread. Without it every frame after the third would wait for two seconds.
+static void frame_done(u64 p, Thread* th) {
     NTSTATUS s;
     if (u64 h = *gp<u64>(p + 0x1F8))
         if (auto o = ref_as<Shared>(h, pn::ObjType::Graphics, s))
@@ -457,11 +460,15 @@ static void frame_done(u64 p) {
             std::lock_guard lk(wait_mutex());
             sem->add(1, nullptr);
         }
+    if (auto slot = th ? std::move(th->frame_slot) : nullptr; slot && !*gp<u64>(p + 0x160)) {
+        std::lock_guard lk(wait_mutex());
+        slot->add(1, nullptr);
+    }
 }
 
 // A present to DirectComposition. The token at 0x168 {model, ...} says how: 2 is a frame of a swap
 // chain {fence value@0x178, surface handle@0x180}, 7 the end of drawing on the surfaces' texture.
-static NTSTATUS present_composed(u64 p, u32 flags, const std::shared_ptr<Object>& src, bool rgba) {
+static NTSTATUS present_composed(Thread* th, u64 p, u32 flags, const std::shared_ptr<Object>& src, bool rgba) {
     u32 model = *gp<u32>(p + 0x168);
     auto& a = src->what;
     auto f = std::make_shared<Frame>();
@@ -499,7 +506,7 @@ static NTSTATUS present_composed(u64 p, u32 flags, const std::shared_ptr<Object>
     }
     f->opaque = a.format == 88;
     if (!show_frame(*gp<u64>(p + 0x180), f)) return st::INVALID_HANDLE;
-    frame_done(p);
+    frame_done(p, th);
     return st::SUCCESS;
 }
 
@@ -526,7 +533,7 @@ NTSYS(NtGdiDdDDIPresent) {
         if (!g_work_done.wait_for(lk, std::chrono::milliseconds(500), [&] { return ctx->pending == 0 && ctx->work.empty(); }))
             PN_INFO("[dxgk] a frame is not ready after 500 ms");
     }
-    if (!(flags & 1) && !*gp<u64>(p + 8)) return present_composed(p, flags, src, rgba);  // not Blt
+    if (!(flags & 1) && !*gp<u64>(p + 8)) return present_composed(c.th, p, flags, src, rgba);  // not Blt
     UserGuard lock;
     Window* w = window(*gp<u64>(p + 8));
     if (!w) return st::INVALID_PARAMETER;
@@ -540,7 +547,7 @@ NTSYS(NtGdiDdDDIPresent) {
     u64 h = window_dc(w, false);
     if (auto d = dc_get(h)) put_frame(*d, to, *b, from, rgba);
     release_dc(h);
-    if (!(flags & 1)) frame_done(p);
+    if (!(flags & 1)) frame_done(p, c.th);
     return st::SUCCESS;
 }
 
