@@ -26,6 +26,7 @@ import java.util.List;
  */
 final class Kernel {
     static final String TAG = "PocketNT";
+    static String soundFile;  // for development only: what is heard goes there instead
 
     private final Context ctx;
     private Process proc;
@@ -187,6 +188,7 @@ final class Kernel {
         pb.environment().put("POCKETNT_DPI", String.valueOf(dpi));
         pb.environment().put("POCKETNT_LOG_LIMIT", "2000000");
         if (Gpu.unfit()) pb.environment().put("POCKETNT_GPU", "0");
+        if (soundFile != null) pb.environment().put("POCKETNT_SOUND", new File(ctx.getFilesDir(), soundFile).getPath());
         exit = null;
         seen = 0;
         began = SystemClock.elapsedRealtime();

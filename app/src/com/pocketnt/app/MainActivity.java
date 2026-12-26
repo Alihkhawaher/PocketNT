@@ -302,6 +302,7 @@ public final class MainActivity extends PanelActivity {
     private void pretend(Intent intent) {
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
         Gpu.pretend = intent.getStringExtra("gpu");
+        Kernel.soundFile = intent.getStringExtra("sound");
         Updates.pretendCurrent = intent.getStringExtra("version");
         Updates.pretendLatest = intent.getStringExtra("latest");
     }
