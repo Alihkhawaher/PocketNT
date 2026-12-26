@@ -270,6 +270,8 @@ static void on_fault(int sig, siginfo_t* si, void* ucv) {
         }
         case SIGILL:
             rec.ExceptionCode = st::ILLEGAL_INSTRUCTION;
+            if (g_verbose >= 1 && AddressSpace::get().readable(pc, 4))
+                logf("[exception] illegal instruction %08x at pc=%llx", *gp<u32>(pc), (unsigned long long)pc);
             break;
         case SIGFPE:
             rec.ExceptionCode = st::INTEGER_DIVIDE_BY_ZERO;

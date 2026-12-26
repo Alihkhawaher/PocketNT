@@ -6,7 +6,9 @@
 #include "spawn.hpp"
 
 #include <filesystem>
+#include <asm/hwcap.h>
 #include <fcntl.h>
+#include <sys/auxv.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -116,8 +118,13 @@ static void setup_kusd() {
     *reinterpret_cast<u16*>(k + kusd::NativeProcessorArchitecture) = 12;  // PROCESSOR_ARCHITECTURE_ARM64
     *reinterpret_cast<u32*>(k + kusd::NtMajorVersion) = 10;
     *reinterpret_cast<u32*>(k + kusd::NtMinorVersion) = 0;
-    // PF_* feature flags this hardware has.
-    for (int f : {2, 12, 19, 23, 25, 26, 27, 29, 30, 31, 34, 43, 44, 45}) k[kusd::ProcessorFeatures + f] = 1;
+    // PF_* feature flags: those of every ARM64 processor, and those Linux says this one has. JavaScript engines
+    // write FJCVTZS where flag 44 is set, and a processor before ARMv8.3 ends the program there.
+    for (int f : {2, 12, 19, 23, 25, 26, 27, 29}) k[kusd::ProcessorFeatures + f] = 1;
+    const unsigned long has = getauxval(AT_HWCAP), crypto = HWCAP_AES | HWCAP_PMULL | HWCAP_SHA1 | HWCAP_SHA2;
+    const struct { int flag; unsigned long needs; } optional[] = {
+        {30, crypto}, {31, HWCAP_CRC32}, {34, HWCAP_ATOMICS}, {43, HWCAP_ASIMDDP}, {44, HWCAP_JSCVT}, {45, HWCAP_LRCPC}};
+    for (auto& f : optional) k[kusd::ProcessorFeatures + f.flag] = (has & f.needs) == f.needs;
     *reinterpret_cast<u32*>(k + kusd::SuiteMask) = 0x110;  // single user terminal server
     *reinterpret_cast<u32*>(k + kusd::ActiveConsoleId) = 1;
     // Spin-wait backoff divides by this; Windows measures it at boot.
