@@ -8,6 +8,8 @@
 namespace dxbc {
 namespace {
 
+bool g_check_buffers = false;
+
 using namespace spv;
 
 // Instructions, as the bytecode numbers them (D3D10_SB_OPCODE_TYPE, D3D11_SB_OPCODE_TYPE).
@@ -1482,7 +1484,14 @@ private:
             a.push_back(xy);
             if (op == LD_MS) a.push_back(64), a.push_back(scalar(operand(), I));
             else if (r.dim != Buffer) a.push_back(2), a.push_back(src(at, 8, I));
-            store4(to, res, m_.op(OpImageFetch, type(r.t, 4), a), r.t);
+            u32 v = m_.op(OpImageFetch, type(r.t, 4), a);
+            if (r.dim == Buffer && g_check_buffers) {
+                m_.cap(50);  // ImageQuery
+                u32 end = m_.op(OpBitcast, m_.uint(), {m_.op(OpImageQuerySize, m_.sint(), {a[0]})});
+                u32 in = m_.op(OpULessThan, m_.bool_(), {m_.op(OpBitcast, m_.uint(), {xy}), end});
+                v = m_.op(OpSelect, type(r.t, 4), {m_.op(OpCompositeConstruct, m_.bool_(4), {in, in, in, in}), v, m_.null(type(r.t, 4))});
+            }
+            store4(to, res, v, r.t);
             return true;
         }
         case LD_UAV_TYPED: {
@@ -1964,6 +1973,7 @@ public:
 }  // namespace
 
 void write_older() { g_spirv = 0x00010400; }
+void check_buffers() { g_check_buffers = true; }
 
 bool translate(const u32* code, u32 words, const Key& key, u32 set, std::vector<u32>& out, Info& info, std::string& error) {
     if (words < 2) {

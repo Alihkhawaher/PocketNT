@@ -64,6 +64,8 @@ bool translate(const u32* code, u32 words, const Key& key, u32 set, std::vector<
 
 // SPIR-V 1.4 instead of 1.5, for Vulkan 1.1 with VK_KHR_spirv_1_4.
 void write_older();
+// Past the end of a typed buffer some GPUs read an alpha of one: shaders look for themselves then.
+void check_buffers();
 
 // Finds the bytecode in a DXBC container, for tests.
 const u32* find_code(const void* container, size_t size, u32& words);

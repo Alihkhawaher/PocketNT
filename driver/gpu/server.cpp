@@ -213,6 +213,7 @@ void init_device() {
         want("VK_KHR_sampler_mirror_clamp_to_edge");
         want("VK_EXT_shader_viewport_index_layer");
         dxbc::write_older();
+        dxbc::check_buffers();
     }
     VkPhysicalDeviceTransformFeedbackFeaturesEXT xfb{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT};
     VkPhysicalDeviceRobustness2FeaturesEXT robust{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
@@ -227,11 +228,13 @@ void init_device() {
     VkPhysicalDeviceCustomBorderColorFeaturesEXT border{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT};
     if (want("VK_EXT_custom_border_color")) chain(border);
     vkGetPhysicalDeviceFeatures2(g_physical, &f);
+    bool draws_streamed = false;
     if (has_xfb) {
         VkPhysicalDeviceTransformFeedbackPropertiesEXT xp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_PROPERTIES_EXT};
         VkPhysicalDeviceProperties2 pp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &xp};
         vkGetPhysicalDeviceProperties2(g_physical, &pp);
         g_stream_queries = xp.transformFeedbackQueries;
+        draws_streamed = xp.transformFeedbackDraw;
     }
     g_custom_border = border.customBorderColors && border.customBorderColorWithoutFormat;
     g_divisor = divisor.vertexAttributeInstanceRateDivisor;
@@ -261,7 +264,7 @@ void init_device() {
         proc(p_bind_xfb, "vkCmdBindTransformFeedbackBuffersEXT");
         proc(p_begin_xfb, "vkCmdBeginTransformFeedbackEXT");
         proc(p_end_xfb, "vkCmdEndTransformFeedbackEXT");
-        proc(p_draw_xfb, "vkCmdDrawIndirectByteCountEXT");
+        if (draws_streamed) proc(p_draw_xfb, "vkCmdDrawIndirectByteCountEXT");
     }
     if (!p_fd) die("no vkGetMemoryFdKHR");
     if (g_ion >= 0) proc(p_fd_types, "vkGetMemoryFdPropertiesKHR");
@@ -2460,7 +2463,13 @@ void run(const Command* c) {
     case Op::DrawAuto: {
         auto& k = as<CopyCountCmd>(c);  // the counter, the vertices' stride, and where they start
         end_rendering();
-        if (p_draw_xfb) draw([&] { p_draw_xfb(g_cmd, 1, 0, g_arenas[k.counter.arena].buffer, k.counter.offset, k.to, std::max(1u, k.offset)); });
+        if (!p_draw_xfb) {
+            static bool said = false;
+            if (!said) log("[gpu] this driver cannot draw what was streamed out");
+            said = true;
+            break;
+        }
+        draw([&] { p_draw_xfb(g_cmd, 1, 0, g_arenas[k.counter.arena].buffer, k.counter.offset, k.to, std::max(1u, k.offset)); });
         break;
     }
     case Op::Dispatch: {
