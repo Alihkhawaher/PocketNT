@@ -504,7 +504,14 @@ bool show_frame(u64 surface, std::shared_ptr<Frame> f) {
     auto s = object_as<Surface>(surface);
     if (!s) return false;
     s->set(std::move(f));
-    redraw_soon();
+    std::shared_ptr<Surface> drawn;
+    {
+        std::lock_guard lk(g_mu);
+        drawn = g_token_surface.lock();
+    }
+    // A texture of surfaces is read where the program draws on it, which it does not while this runs.
+    if (auto t = drawn ? drawn->get() : nullptr; t && t->live) redraw();
+    else redraw_soon();
     return true;
 }
 void show_texture(std::shared_ptr<Frame> f) {

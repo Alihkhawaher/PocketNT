@@ -208,8 +208,10 @@ void init_device() {
     if (!new_api) {  // what the newer versions took in
         f.pNext = &demote;
         tail = &draw.pNext;
-        for (const char* name : {"VK_KHR_shader_float_controls", "VK_KHR_spirv_1_4", "VK_EXT_host_query_reset", "VK_EXT_shader_demote_to_helper_invocation"})
-            if (!want(name)) die(name);
+        const bool in_1_2 = g_props.apiVersion >= VK_API_VERSION_1_2;  // which took in all but the last
+        for (const char* name : {"VK_KHR_shader_float_controls", "VK_KHR_spirv_1_4", "VK_EXT_host_query_reset"})
+            if (!want(name) && !in_1_2) die(name);
+        if (!want("VK_EXT_shader_demote_to_helper_invocation")) die("VK_EXT_shader_demote_to_helper_invocation");
         want("VK_KHR_sampler_mirror_clamp_to_edge");
         want("VK_EXT_shader_viewport_index_layer");
         dxbc::write_older();
@@ -268,6 +270,7 @@ void init_device() {
     }
     if (!p_fd) die("no vkGetMemoryFdKHR");
     if (g_ion >= 0) proc(p_fd_types, "vkGetMemoryFdPropertiesKHR");
+    if (g_ion >= 0 && !p_fd_types) die("no vkGetMemoryFdPropertiesKHR");
 
     VkFormatProperties bc7;
     vkGetPhysicalDeviceFormatProperties(g_physical, VK_FORMAT_BC7_UNORM_BLOCK, &bc7);
@@ -364,23 +367,36 @@ int make_arena(const ArenaRequest& q) {
     vkGetBufferMemoryRequirements(g_dev, a.buffer, &r);
     int fd = -1;
     if (g_ion >= 0) {
-        fd = ion_memory(std::max<u64>(r.size, q.size), a.cached);
+        auto fail = [&] {
+            if (a.map && !a.cached) munmap(a.map, q.size);
+            if (a.memory) vkFreeMemory(g_dev, a.memory, nullptr);
+            vkDestroyBuffer(g_dev, a.buffer, nullptr);
+            if (fd >= 0) close(fd);
+            return -1;
+        };
+        const u64 size = std::max<u64>(r.size, q.size);
+        fd = ion_memory(size, a.cached);
         VkMemoryFdPropertiesKHR fp{VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR};
-        if (fd < 0 || p_fd_types(g_dev, kFd, fd, &fp)) return -1;
+        if (fd < 0 || p_fd_types(g_dev, kFd, fd, &fp)) return fail();
         r.memoryTypeBits &= fp.memoryTypeBits;
-        if (!r.memoryTypeBits) return -1;
-        VkImportMemoryFdInfoKHR xi{VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, nullptr, kFd, dup(fd)};
-        VkMemoryAllocateInfo ma{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &xi, std::max<u64>(r.size, q.size), memory_type(r.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)};
-        if (vkAllocateMemory(g_dev, &ma, nullptr, &a.memory)) return -1;
+        if (!r.memoryTypeBits) return fail();
+        const int given = dup(fd);  // the driver's, once it has taken the memory
+        VkImportMemoryFdInfoKHR xi{VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, nullptr, kFd, given};
+        VkMemoryAllocateInfo ma{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &xi, size, memory_type(r.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)};
+        if (vkAllocateMemory(g_dev, &ma, nullptr, &a.memory)) {
+            a.memory = VK_NULL_HANDLE;
+            if (given >= 0) close(given);
+            return fail();
+        }
         VK(vkBindBufferMemory(g_dev, a.buffer, a.memory, 0));
         if (a.cached) {
             VK(vkMapMemory(g_dev, a.memory, 0, VK_WHOLE_SIZE, 0, reinterpret_cast<void**>(&a.map)));
         } else {
             void* m = mmap(nullptr, q.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-            if (m == MAP_FAILED) return -1;
+            if (m == MAP_FAILED) return fail();
             a.map = static_cast<u8*>(m);
         }
-        return add_arena(a) ? fd : -1;
+        return add_arena(a) ? fd : fail();
     }
     VkExportMemoryAllocateInfo xa{VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, nullptr, kFd};
     u32 t = a.cached ? memory_type(r.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT)
@@ -1541,13 +1557,16 @@ void bake(Baked& b) {
 }
 
 // Blending with two sources, on a GPU that has not got it: first what is there times its factor, for which the shader's
-// second colour comes out as its first, then the first colour is added. Whether that gives the same here.
+// second colour comes out as its first, then the first colour is added. Whether that gives the same here. (A count of
+// pixels that is under way counts these twice.)
 bool g_first_pass = false;
 bool two_passes() {
     if (g_can.dualSrcBlend) return false;
     auto& x = *g_ctx;
     auto* blend = g_blends.get(x.blend);
-    if (!blend || !blend->is.target[0].enable) return false;
+    if (!blend || !blend->is.target[0].enable || x.targets.uav_count) return false;  // what a shader writes, it writes once
+    for (u32 i = 1; i < 8; ++i)
+        if (g_views.get(x.targets.target[i])) return false;
     auto& b = blend->is.target[0];
     auto second = [](u32 f) { return f >= 16; };
     auto fixed = [](u32 f) { return f == 1 || f == 2 || f == 14 || f == 15; };
@@ -1759,7 +1778,7 @@ bool before_draw() {
     if (g_rec.vertices) set_vertices();
     Shader* so = g_shaders.get(x.stage[2].shader);
     g_streaming = false;
-    if (p_begin_xfb && so && !so->so.empty()) {
+    if (p_begin_xfb && so && !so->so.empty() && !g_first_pass) {
         VkBuffer b[4], c[4];
         VkDeviceSize o[4], z[4], co[4];
         u32 n = 0;
@@ -1815,7 +1834,7 @@ std::pair<VkBuffer, void*> scratch(u64 size, VkBufferUsageFlags usage = VK_BUFFE
 
 bool step_instances(u32 first, u32 count) {
     auto* l = g_divisor || !g_ctx ? nullptr : g_layouts.get(g_ctx->layout);
-    if (!l) return false;
+    if (!l || count > 65536 || u64(first) + count > 1u << 20) return false;  // more than this is worth: every step is 1 then
     bool any = false;
     for (auto& e : l->elements) {
         u32 at = l->binding(e.slot);
@@ -1823,7 +1842,7 @@ bool step_instances(u32 first, u32 count) {
         Buffer* q = g_buffers.get(v.buffer);
         if (!e.per_instance || e.step == 1 || count < 2 || !q || !v.stride || at >= 33 || g_stepped[at].buffer) continue;
         std::vector<VkBufferCopy> r;
-        for (u32 i = 0; i < std::min(count, 65536u); ++i) {
+        for (u32 i = 0; i < count; ++i) {
             u64 from = u64(v.offset) + u64(first + (e.step ? i / e.step : 0)) * v.stride;
             if (from < q->size) r.push_back({q->at.offset + from, u64(first + i) * v.stride, std::min<u64>(v.stride, q->size - from)});
         }

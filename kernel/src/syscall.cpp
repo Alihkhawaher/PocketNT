@@ -105,7 +105,10 @@ static std::string callers(Call& c) {
 static void count_call(u32 ssn, u64 ns) {
     struct Count { std::atomic<u32> calls; std::atomic<u64> ns; };
     static auto* all = new Count[0x10000]();
-    static const u64 every = std::strtoull(std::getenv("POCKETNT_COUNT"), nullptr, 10) * 1000000000ull;
+    static const u64 every = [] {
+        const u64 s = std::strtoull(std::getenv("POCKETNT_COUNT"), nullptr, 10);
+        return (s ? s : 10) * 1000000000ull;
+    }();
     static std::atomic<u64> since{0};
     auto& n = all[ssn & 0xFFFF];
     n.calls.fetch_add(1, std::memory_order_relaxed);
@@ -161,10 +164,14 @@ void dispatch_syscall(u32 ssn, Call& c) {
         }
         // POCKETNT_SLOW=300 logs the services that take that many milliseconds, and who called them.
         static const u64 slow = std::getenv("POCKETNT_SLOW") ? std::strtoull(std::getenv("POCKETNT_SLOW"), nullptr, 10) : 0;
-        const u64 args[4] = {c.x(0), c.x(1), c.x(2), c.x(3)};
-        const auto began = std::chrono::steady_clock::now();
-        r = s.fn(c);
         static const bool count = std::getenv("POCKETNT_COUNT") != nullptr;
+        u64 args[4]{};
+        std::chrono::steady_clock::time_point began;
+        if (slow || count) {
+            for (int i = 0; i < 4; ++i) args[i] = c.x(i);
+            began = std::chrono::steady_clock::now();
+        }
+        r = s.fn(c);
         if (count) count_call(ssn, (std::chrono::steady_clock::now() - began).count());
         if (slow) {
             auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();

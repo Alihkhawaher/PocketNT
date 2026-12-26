@@ -136,7 +136,7 @@ static void setup_kusd() {
     // system call, where this says so. QpcBias stays 0.
     *reinterpret_cast<u64*>(k + kusd::QpcFrequency) = performance_frequency();
     k[kusd::QpcShift] = 0;
-    k[kusd::QpcBypassEnabled] = 1;
+    k[kusd::QpcBypassEnabled] = counter_frequency() != 0;
     u32 none = 0;
     __atomic_compare_exchange_n(reinterpret_cast<u32*>(k + kusd::Cookie), &none,
                                 static_cast<u32>(now_100ns(CLOCK_MONOTONIC) * 2654435761u) | 1, false, __ATOMIC_SEQ_CST,
