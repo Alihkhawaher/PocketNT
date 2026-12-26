@@ -317,7 +317,12 @@ NTSYS(NtReadVirtualMemory) {
 }
 
 NTSYS(NtWriteVirtualMemory) {
-    if (auto rp = remote_process(c.arg(0))) return remote_copy(*rp, c.arg(1), c.arg(2), c.arg(3), c.arg(4), true);
+    if (auto rp = remote_process(c.arg(0))) {
+        // Who starts a program tells it here (PEB.pShimData) how to be compatible with an older Windows. It finds nothing
+        // out about the program without a service that does not run, and the program would be told that this is Windows 8.
+        if (c.arg(1) == rp->peb + 0x2D8 && c.arg(3) == 8) return c.arg(4) ? *gp<u64>(c.arg(4)) = 8 : 0, st::SUCCESS;
+        return remote_copy(*rp, c.arg(1), c.arg(2), c.arg(3), c.arg(4), true);
+    }
     if (!is_self(c.arg(0))) return st::NOT_SUPPORTED;
     u64 n = c.arg(3);
     if (!AddressSpace::get().writable(c.arg(1), n)) return st::PARTIAL_COPY;

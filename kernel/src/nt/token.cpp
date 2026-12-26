@@ -408,6 +408,11 @@ u32 generic_rights(u32 m, const u32* gm) {
     return r;
 }
 
+u32 file_rights(u32 mask) {
+    static constexpr u32 kFile[] = {0x120089, 0x120116, 0x1200A0, 0x1F01FF};
+    return mask & 0x02000000 /*MAXIMUM_ALLOWED*/ ? kFile[3] : generic_rights(mask, kFile);
+}
+
 // ~0 is anything.
 u32 allowed_access(u64 sd, const Token& who, const u32* gm) {
     auto mine = groups_of(who);

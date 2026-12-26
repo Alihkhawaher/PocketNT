@@ -65,15 +65,14 @@ Faster, and lighter on the phone.
 - Less power when nothing happens, above all while the desktop is not on the screen.
 - Edge does not stay in memory after its last window closed.
 
-The next versions stay small, and each does one thing. Fixes for what users report go into whichever comes next.
+## 0.1.6 (done)
 
-## 0.1.6: More programs
+It is known which programs work, and more of them do.
 
-Goal: it is known which programs work, and more of them do.
+- [A list of programs](programs.md) with 19 native ARM64 ones to begin with, each with a smoke test on the device.
+- Among them are an Electron program, current .NET, and a browser that is not Windows' own.
 
-- A published compatibility list, with 15 native ARM64 programs to begin with, each with a smoke test on the device.
-- What was not tried yet: installers other than MSI, an Electron program, current .NET for ARM64.
-- **Done when** the tests of all 15 programs pass.
+What comes next is decided by what users report. Fixes go into small versions of their own.
 
 ## All along: more phones
 
@@ -117,6 +116,8 @@ Apart from what the next versions are about:
   leaves them out. Device Manager ends when it shows its tree. Local Users and Groups and `net user`
   need services that are not started.
 - .NET programs start slowly in the first minutes after Windows was installed, until the libraries of .NET are compiled.
+- Remote Desktop Connection stops where it asks for the password, in a window made with XAML.
+- The network icon's service says that there is no connection, though there is. Programs that ask it may believe that.
 - AAC sound does not play: Windows' decoder asks for a license check that PocketNT does not have.
 - Where a program draws its caret itself, PocketNT looks for it in the picture after a tap. A caret that does not blink, or
   fades, is not found; then the keyboard has to be opened from the bar.

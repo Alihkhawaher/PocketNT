@@ -13,6 +13,29 @@ Tried on a Galaxy A71 5G (Exynos 980, Mali-G76, Android 13, Linux 4.19) with Win
 - The taskbar goes away while a program fills the whole screen, as a video in full screen does.
 - **The time costs little**: programs read the performance counter from the processor, without a system call.
 
+## 0.1.6
+
+More programs.
+
+- **[A list of programs that work](docs/programs.md)**, with where to get each and how to install it. 19 of them are started or used
+  with every version from now on. New are Firefox, Visual Studio Code, LibreOffice, Paint.NET, HandBrake, VLC, SumatraPDF,
+  WinMerge, Git, Node.js with npm, Python, PowerShell 7, Neovim, Edit and ImageMagick.
+- What they needed:
+  - programs that other programs start are told Windows 10 as well, and what their manifests say of Windows versions they know;
+  - programs that bring a newer copy of Windows' core messaging library, such as Firefox, start;
+  - installers that ask the registry for the processor find `ARM64`, and choose the right files;
+  - a program can open another that has just ended, as Git does;
+  - sockets sort addresses and say which there are, so that Windows' own HTTP and certificate checks work;
+  - window stations and desktops of a program's own;
+  - Windows' colour profiles are installed. A Windows that is there already gets them with *Install Windows again*; without them,
+    Paint.NET does not start.
+- Installers take less time in folders with thousands of files.
+- Fixed: when a program closed a pipe or socket that it was still reading from, the end of that request could be written into memory
+  that was in use for something else by then. Firefox crashed or hung now and then because of it, and others may have.
+- Fixed: translucent windows had a yellow tint.
+- Fixed: with 26H2, programs that draw on their window's frame had a black title bar.
+- Fixed: the smoke tests of programs missed a crash of the program itself.
+
 ## 0.1.5
 
 Faster, and lighter on the phone.

@@ -841,6 +841,12 @@ NTSTATUS connect(Call& c, u64 out, const std::u16string& name, u64 port_attrs, u
         *gp<u64>(out) = handles().insert(connect_monitor(upper == u"\\POWERPORT"), 0x1F0001);
         return st::SUCCESS;
     }
+    if (upper == u"\\SESSIONS\\1\\WINDOWS\\DWMAPIPORT") {  // dwmapi.dll came with NtConnectPort before 26H2
+        auto port = std::make_shared<PortObject>(nullptr);
+        port->dwm = true;
+        *gp<u64>(out) = handles().insert(port, 0x1F0001);
+        return st::SUCCESS;
+    }
     if (upper == u"\\SMAPIPORT") {
         auto port = std::make_shared<PortObject>(nullptr);
         port->sessions = true;

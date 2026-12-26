@@ -104,6 +104,12 @@ static bool too_late(u32 me) {
     return last && last != me;
 }
 
+// The thread that takes away what this process has in the session: its windows, its threads' message queues. The others
+// may still be in a system call that waits for messages. They must not go on with a queue that is not there any more.
+static std::atomic<u32> g_leaving{0};
+
+void leaving() { g_leaving = self_tid(); }
+
 [[noreturn]] static void park() {
     for (;;) ::pause();
 }
@@ -139,7 +145,7 @@ void user_lock() {
     }
     r->owner.store(me, std::memory_order_relaxed);
     r->depth = 1;
-    if (too_late(me)) {
+    if (const u32 last = g_leaving.load(); too_late(me) || (last && last != me)) {
         user_unlock();
         park();
     }

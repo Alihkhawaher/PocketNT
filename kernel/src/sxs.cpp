@@ -12,6 +12,7 @@
 // The layouts are the documented ACTIVATION_CONTEXT_* structures; offsets are from the start of the
 // data, or of the section inside a section.
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 
@@ -166,12 +167,37 @@ std::vector<Setting> settings(u64 base) {
     return out;
 }
 
+// The versions of Windows a program's manifest says it knows, as GUIDs, and the build it was tested up to. A program
+// may ask for them (QueryActCtxW).
+struct Known {
+    std::vector<std::array<u32, 4>> systems;
+    u64 tested = 0;
+};
+Known known_systems(u64 base) {
+    Known out;
+    const std::string xml = manifest_of(base);
+    auto fits = [](u32 v, int bits) { return v < (1u << bits); };
+    for (const std::string& id : attributes(xml, "supportedOS", "Id")) {
+        unsigned a, b, c, d[8];
+        if (std::sscanf(id.c_str(), "{%8x-%4x-%4x-%2x%2x-%2x%2x%2x%2x%2x%2x}", &a, &b, &c, d, d + 1, d + 2, d + 3, d + 4, d + 5, d + 6, d + 7) != 11 ||
+            !fits(b, 16) || !fits(c, 16))
+            continue;
+        out.systems.push_back({a, b | c << 16, d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24, d[4] | d[5] << 8 | d[6] << 16 | d[7] << 24});
+    }
+    for (const std::string& v : attributes(xml, "maxversiontested", "Id")) {
+        unsigned n[4] = {};
+        if (std::sscanf(v.c_str(), "%u.%u.%u.%u", n, n + 1, n + 2, n + 3) >= 3)
+            out.tested = std::max<u64>(out.tested, u64(n[0] & 0xFFFF) << 48 | u64(n[1] & 0xFFFF) << 32 | u64(n[2] & 0xFFFF) << 16 | (n[3] & 0xFFFF));
+    }
+    return out;
+}
+
 }  // namespace
 
 std::vector<u8> default_activation_context(const std::u16string& program, u64 base) {
     Blob o;
     std::vector<Private> dlls = private_dlls(program, base);
-    u32 head = o.reserve(0x20), toc = o.reserve(0x10), entries = o.reserve(4 * 0x10);
+    u32 head = o.reserve(0x20), toc = o.reserve(0x10), entries = o.reserve(5 * 0x10);
     // The assembly roster: entry 0 is unused, 1 is the program, 2 the common controls.
     u32 roster = o.reserve(0x14), assemblies = o.reserve(3 * 0x18);
 
@@ -235,11 +261,25 @@ std::vector<u8> default_activation_context(const std::u16string& program, u64 ba
     }
     o.put(set, {0x64487353, 0x2C, 1, 1, 3, count, set_list - set, 1, 0, 0, 0});
 
+    u32 set_end = static_cast<u32>(o.b.size());
+
+    // Section 11: {count; {GUID, type, the version tested} each}.
+    const Known known = known_systems(base);
+    count = static_cast<u32>(known.systems.size()) + (known.tested != 0);
+    u32 compat = o.reserve(8 + count * 0x20);
+    o.put(compat, {count, 0});
+    for (u32 i = 0; i < known.systems.size(); ++i) {
+        auto& g = known.systems[i];
+        o.put(compat + 8 + i * 0x20, {g[0], g[1], g[2], g[3], 1 /*a system*/, 0, 0, 0});
+    }
+    if (known.tested)
+        o.put(compat + 8 + (count - 1) * 0x20, {0, 0, 0, 0, 3 /*tested up to*/, 0, static_cast<u32>(known.tested), static_cast<u32>(known.tested >> 32)});
+
     u32 total = static_cast<u32>(o.b.size());
     o.put(assemblies, {1, 0, 0, 0, 0, 0});  // invalid
     o.put(roster, {0x14, 1, 3, assemblies, info});
-    o.put(entries, {1, info, info_end - info, 1, 2, redirect, redirect_end - redirect, 1, 3, sec, classes_end - sec, 1, 10, set, total - set, 1});
-    o.put(toc, {0x10, 4, entries, 2});
+    o.put(entries, {1, info, info_end - info, 1, 2, redirect, redirect_end - redirect, 1, 3, sec, classes_end - sec, 1, 10, set, set_end - set, 1, 11, compat, total - compat, 0});
+    o.put(toc, {0x10, 5, entries, 2});
     o.put(head, {0x78746341, 0x20, 1, total, toc, 0, roster, 0});
     return std::move(o.b);
 }

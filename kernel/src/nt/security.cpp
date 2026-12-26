@@ -10,6 +10,7 @@
 #include "../log.hpp"
 #include "../syscall.hpp"
 #include "../thread.hpp"
+#include "../win32k/session.hpp"
 #include "token.hpp"
 
 namespace pn {
@@ -99,9 +100,9 @@ std::string path_of(u64 handle) {
     return o && o->type == ObjType::File ? static_cast<File*>(o.get())->host_path : std::string();
 }
 
-// Chrome ends if its window station does not tell who may use it.
-bool is_object(u64 h) {
-    return h == kCurrentProcess || h == kCurrentThread || h == kDesktopHandle || h == kWinStaHandle || handles().get(h);
+// Desktops and window stations are no handles of the kernel's: there is one of each (win32k/misc.cpp).
+bool has_descriptor(u64 handle) {
+    return handles().get(handle) || handle == kCurrentProcess || handle == kCurrentThread || win32k::desktop_or_station(handle);
 }
 
 }  // namespace
@@ -123,7 +124,7 @@ void set_file_security(const std::string& path, u64 sd, u32 what) {
 
 // NtQuerySecurityObject(Handle, SecurityInformation, Descriptor, Length, LengthNeeded)
 NTSYS(NtQuerySecurityObject) {
-    if (!is_object(c.arg(0))) return st::INVALID_HANDLE;
+    if (!has_descriptor(c.arg(0))) return st::INVALID_HANDLE;
     std::string sd = write_descriptor(descriptor_of(path_of(c.arg(0))), c.arg32(1));
     if (c.arg(4)) *gp<u32>(c.arg(4)) = static_cast<u32>(sd.size());
     if (c.arg32(3) < sd.size()) return st::BUFFER_TOO_SMALL;
@@ -133,7 +134,7 @@ NTSYS(NtQuerySecurityObject) {
 
 // NtSetSecurityObject(Handle, SecurityInformation, Descriptor)
 NTSYS(NtSetSecurityObject) {
-    if (!is_object(c.arg(0))) return st::INVALID_HANDLE;
+    if (!has_descriptor(c.arg(0))) return st::INVALID_HANDLE;
     if (!c.arg(2)) return st::ACCESS_VIOLATION;
     if (std::string path = path_of(c.arg(0)); !path.empty()) set_file_security(path, c.arg(2), c.arg32(1));
     return st::SUCCESS;

@@ -55,10 +55,10 @@ PARTS = """Cursors Fonts Globalization Registration Branding ShellComponents She
 explorer.exe notepad.exe regedit.exe WindowsShell.Manifest System32/en-US System32/{lang} System32/drivers/etc System32/WinMetadata""".split()
 
 # .NET Framework as ARM64 code, its assemblies, PowerShell, the snap-ins, the management classes and
-# the sounds.
+# the sounds, the colour profiles.
 # Extracted on their own, so that a stage made before they were wanted gets them too.
 LATER = """Microsoft.NET/FrameworkArm64 Microsoft.NET/assembly/GAC_MSIL Microsoft.NET/assembly/GAC_Arm64
-assembly/GAC_MSIL assembly/GAC_Arm64 assembly/GAC_64 System32/WindowsPowerShell System32/wbem Media""".split()
+assembly/GAC_MSIL assembly/GAC_Arm64 assembly/GAC_64 System32/WindowsPowerShell System32/wbem Media System32/spool/drivers/color""".split()
 
 EDGE = "Program Files (x86)/Microsoft/Edge"
 MENU = "ProgramData/Microsoft/Windows/Start Menu"

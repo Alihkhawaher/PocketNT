@@ -623,7 +623,7 @@ NTSYS(NtOpenProcess) {
     }
     if (!cid) return st::INVALID_PARAMETER;
     std::shared_ptr<Process> p;
-    if (u64 pid = *gp<u64>(cid)) p = ke::open_process(pid);
+    if (u64 pid = *gp<u64>(cid)) p = ke::open_process(pid, true);
     else if (auto t = open_thread(0, *gp<u64>(cid + 8))) p = t->remote ? t->remote : process_ref();
     if (!p) return st::INVALID_CID;
     *gp<u64>(c.arg(0)) = handles().insert(p, c.arg32(1), handle_attributes(c.arg(2)));

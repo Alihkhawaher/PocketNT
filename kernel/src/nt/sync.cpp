@@ -11,6 +11,7 @@
 #include "../syscall.hpp"
 #include "../vm.hpp"
 #include "alpc.hpp"
+#include "afd.hpp"
 #include "token.hpp"
 #include "../win32k/session.hpp"
 #include "accounts.hpp"
@@ -158,6 +159,9 @@ NTSYS(NtClose) {
     HandleEntry e;
     if (handles().entry(h, e) && e.attributes & OBJ_PROTECT_CLOSE) return st::HANDLE_NOT_CLOSABLE;
     NTSTATUS s = handles().close(h);
+    // What waits on the file ends now: once this returns, the program may use the memory for something else.
+    if (e.obj && e.obj->type == ObjType::File && static_cast<File*>(e.obj.get())->sock && !handles().holds(e.obj.get()))
+        afd_cancel(std::static_pointer_cast<File>(e.obj), 0, nullptr);
     if (e.obj && e.obj->type == ObjType::Port) alpc_closed(e.obj);
     return s;
 }
@@ -656,7 +660,7 @@ NTSYS(NtQueryObject) {
             if (len < 0x38) return st::INFO_LENGTH_MISMATCH;
             std::memset(gp<void>(buf), 0, 0x38);
             *gp<u32>(buf + 0) = e.attributes;
-            *gp<u32>(buf + 4) = e.access;
+            *gp<u32>(buf + 4) = obj->type == ObjType::File ? file_rights(e.access) : e.access;
             *gp<u32>(buf + 8) = 1;  // HandleCount
             *gp<u32>(buf + 12) = 2;  // PointerCount
             if (ret) *ret = 0x38;

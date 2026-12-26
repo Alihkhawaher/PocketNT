@@ -194,10 +194,10 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 ./scripts/test_apps.sh
 ```
 
-starts whole programs (the desktop, a program and the Command Prompt from Start, Explorer,
-Notepad, Registry Editor, Character Map, Task Manager, 7-Zip, PuTTY, Edge, Notepad++) and looks for
-their windows. The last four have to be installed in the root's `Program Files`; they are
-skipped otherwise. A fault of the kernel in any of their processes is a failure too.
+starts whole programs and looks for their windows: the desktop, a program and the Command Prompt from Start, Explorer,
+Notepad, Registry Editor, Character Map, Task Manager, and the programs of [the list](programs.md). It also has the console
+programs of that list do some work, and compares what they print. Programs that are not installed in the root's `Program Files` are
+skipped. A fault in any of their processes is a failure too. With names, it runs only those: `test_apps.sh git firefox`.
 
 ```bash
 ./scripts/test_app.sh

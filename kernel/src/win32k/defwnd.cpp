@@ -567,7 +567,10 @@ NTSYS(NtUserMessageCall) {
             send_callback(c, w, msg, wp, lp, *gp<u64>(result_info), *gp<u64>(result_info + 8));
             return 1;
         }
-        [[fallthrough]];
+        // Without a function it is a note to look later, also from the window's own thread: the core
+        // messaging library that programs bring wakes itself with one before it is ready to hear it.
+        send_notify(w, msg, wp, lp);
+        return 1;
     case 0x2B7:  // FNID_SENDNOTIFYMESSAGE
         if (w->tid == w32(c).tid) send_message(c, w, msg, wp, lp);
         else send_notify(w, msg, wp, lp);

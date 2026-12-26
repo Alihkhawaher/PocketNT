@@ -61,7 +61,7 @@ reading some system registers with `MRS`.
 | --- | --- |
 | Virtual memory, sections, images | `vm.cpp`, `image.cpp`, `nt/vm.cpp` |
 | Objects, handles, the object namespace | `object.cpp` |
-| Files: drive C: is the root, Z: is the host's `/`, others by `--drive`; case-insensitive lookups | `fs.cpp`, `nt/file.cpp` |
+| Files: drive C: is the root, Z: is the host's `/`, others by `--drive`; case-insensitive lookups. The names in large directories are kept, and watched with inotify | `fs.cpp`, `nt/file.cpp` |
 | Registry: hives read in place, changes journaled next to them | `registry.cpp`, `nt/registry.cpp` |
 | Events, mutants, semaphores, timers, waits | `object.cpp`, `nt/sync.cpp` |
 | Directory change notifications, over inotify | `nt/notify.cpp` |

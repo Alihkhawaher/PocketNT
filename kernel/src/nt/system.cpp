@@ -308,6 +308,18 @@ static NTSTATUS system_info(u32 cls, u64 buf, u32 len, u32* ret) {
             std::memset(gp<void>(buf), 0, 0x20);
             if (ret) *ret = 0x20;
             return st::SUCCESS;
+        case 0x49: {  // SystemLogicalProcessorInformation {mask, relation, ...}: a core per CPU, one package, one NUMA node
+            const u32 n = g_config.cpus, need = (n + 2) * 0x20;
+            const u64 all = n >= 64 ? ~0ull : (1ull << n) - 1;
+            if (ret) *ret = need;
+            if (len < need) return st::INFO_LENGTH_MISMATCH;
+            std::memset(gp<void>(buf), 0, need);
+            for (u32 i = 0; i < n + 2; ++i) {
+                *gp<u64>(buf + i * 0x20) = i < n ? 1ull << i : all;
+                *gp<u32>(buf + i * 0x20 + 8) = i < n ? 0 : i == n ? 3 : 1;
+            }
+            return st::SUCCESS;
+        }
         case 0x32:   // SystemRangeStartInformation
             return put_fixed<u64>(buf, len, ret, 0xFFFF080000000000ull);
         case 0x6A:   // SystemManufacturingInformation-ish probes

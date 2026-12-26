@@ -276,6 +276,11 @@ bool HandleTable::entry(u64 handle, HandleEntry& out) {
     return true;
 }
 
+bool HandleTable::holds(const Object* obj) {
+    std::lock_guard lk(mu_);
+    return std::any_of(entries_.begin(), entries_.end(), [&](auto& e) { return e.obj.get() == obj; });
+}
+
 NTSTATUS HandleTable::close(u64 handle) {
     std::shared_ptr<Object> dropped;  // released outside the lock
     {
