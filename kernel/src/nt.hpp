@@ -115,6 +115,7 @@ inline NTSTATUS invalid_param(int n) { return st::INVALID_PARAMETER_1 + static_c
 // Pseudo handles.
 constexpr u64 kCurrentProcess = ~0ull;      // (HANDLE)-1
 constexpr u64 kCurrentThread = ~0ull - 1;   // (HANDLE)-2
+constexpr u64 kDesktopHandle = 0x7FF0, kWinStaHandle = 0x7FF4;  // the desktop on the screen and its window station
 constexpr u64 kCurrentProcessToken = ~0ull - 3;  // (HANDLE)-4
 constexpr u64 kCurrentThreadToken = ~0ull - 4;   // (HANDLE)-5
 constexpr u64 kCurrentThreadEffectiveToken = ~0ull - 5;  // (HANDLE)-6

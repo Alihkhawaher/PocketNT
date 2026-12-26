@@ -31,13 +31,82 @@ NTSYS(NtGdiGetCurrentDpiInfo) {
 
 NTSYS(NtUserRemoteConnectState) { return 0; }
 
-// One desktop and one window station; their handles are only compared and closed.
-constexpr u64 kDesktopHandle = 0x7FF0, kWinStaHandle = 0x7FF4;
+// One desktop is on the screen, in one window station. Their handles are not in the table: they are compared,
+// closed and asked for their security (nt/security.cpp). Others can be made, as Chromium's sandbox does for its
+// pages to have no windows of other programs beside them. They have a name and a security descriptor, and that is
+// all: programs start on the first desktop whatever they ask for, and every window is on it.
+namespace {
+constexpr char kStation[] = "WindowStation", kDesktop[] = "Desktop";
+struct UserObject : pn::Object {
+    UserObject(const char* k, std::u16string n) : pn::Object(pn::ObjType::Other), title(std::move(n)) { kind = k; }
+    const std::u16string title;
+};
+std::atomic<u64> g_station{kWinStaHandle};
+
+std::shared_ptr<UserObject> user_object(u64 h) {
+    auto o = handles().get(h);
+    return o && (o->kind == kStation || o->kind == kDesktop) ? std::static_pointer_cast<UserObject>(o) : nullptr;
+}
+
+// attributes: OBJECT_ATTRIBUTES*, whose name may have the directory of the window stations before it
+std::u16string user_name(u64 attributes) {
+    if (!attributes) return {};
+    std::u16string n = read_ustr(gp<ObjectAttributes>(attributes)->ObjectName);
+    return n.substr(n.rfind(u'\\') + 1);
+}
+
+u64 make_station(Call& c, u32 access) {
+    std::u16string name = user_name(c.arg(0));
+    if (name.empty()) name = u"Service-0x0-3e7$";  // one without a name is called after its logon session
+    return handles().insert(std::make_shared<UserObject>(kStation, name), access, handle_attributes(c.arg(0)));
+}
+
+u64 close_user(Call& c, const char* kind, u64 first) {
+    const u64 h = c.arg(0);
+    if (h == first) return 1;
+    auto o = user_object(h);
+    // Windows does not close the window station of the process either.
+    if (!o || o->kind != kind || h == g_station) {
+        set_last_error(c, o && o->kind == kind ? 170 /*ERROR_BUSY*/ : 6 /*ERROR_INVALID_HANDLE*/);
+        return 0;
+    }
+    return handles().close(h) == st::SUCCESS;
+}
+}  // namespace
+
 NTSYS(NtUserGetThreadDesktop) { return kDesktopHandle; }
-NTSYS(NtUserGetProcessWindowStation) { return kWinStaHandle; }
+NTSYS(NtUserGetProcessWindowStation) { return g_station; }
+
+// NtUserSetProcessWindowStation(h)
+NTSYS(NtUserSetProcessWindowStation) {
+    const u64 h = c.arg(0);
+    auto o = user_object(h);
+    if (h != kWinStaHandle && !(o && o->kind == kStation)) {
+        set_last_error(c, 6);
+        return 0;
+    }
+    g_station = h;
+    return 1;
+}
+
+// NtUserCreateWindowStation(OBJECT_ATTRIBUTES*, access, ...keyboard layout), and Ex with the same two first
+NTSYS(NtUserCreateWindowStation) { return make_station(c, c.arg32(1)); }
+NTSYS(NtUserCreateWindowStationEx) { return make_station(c, c.arg32(1)); }
+NTSYS(NtUserCloseWindowStation) { return close_user(c, kStation, kWinStaHandle); }
+
+// NtUserCreateDesktopEx(OBJECT_ATTRIBUTES*, device, DEVMODE*, flags, access, heap)
+NTSYS(NtUserCreateDesktopEx) {
+    std::u16string name = user_name(c.arg(0));
+    if (name.empty()) {
+        set_last_error(c, 123);  // ERROR_INVALID_NAME
+        return 0;
+    }
+    if (upcase(name) == u"DEFAULT" && g_station == kWinStaHandle) return kDesktopHandle;
+    return handles().insert(std::make_shared<UserObject>(kDesktop, name), c.arg32(4), handle_attributes(c.arg(0)));
+}
 
 NTSYS(NtUserOpenDesktop) { return kDesktopHandle; }
-NTSYS(NtUserCloseDesktop) { return 1; }
+NTSYS(NtUserCloseDesktop) { return close_user(c, kDesktop, kDesktopHandle); }
 // Windows shows a ghost in place of one that no longer answers. There are none here.
 NTSYS(NtUserHungWindowFromGhostWindow) { return 0; }
 NTSYS(NtUserGhostWindowFromHungWindow) { return 0; }
@@ -68,11 +137,13 @@ NTSYS(NtUserGetObjectInformation) {
         if (len < 12) return 0;
         gp<u32>(buf)[0] = 0;
         gp<u32>(buf)[1] = 0;
-        gp<u32>(buf)[2] = 1;  // WSF_VISIBLE / DF_ALLOWOTHERACCOUNTHOOK
+        gp<u32>(buf)[2] = !user_object(h);  // WSF_VISIBLE / DF_ALLOWOTHERACCOUNTHOOK
         return 1;
     }
-    if (index == 2) v = h == kWinStaHandle ? u"WinSta0" : u"Default";
-    else if (index == 3) v = h == kWinStaHandle ? u"WindowStation" : u"Desktop";
+    const auto made = user_object(h);
+    const bool station = made ? made->kind == kStation : h == kWinStaHandle;
+    if (index == 2) v = made ? made->title : station ? u"WinSta0" : u"Default";
+    else if (index == 3) v = station ? u"WindowStation" : u"Desktop";
     else return 0;
     u32 bytes = static_cast<u32>((v.size() + 1) * 2);
     if (needed) *gp<u32>(needed) = bytes;
