@@ -9,6 +9,7 @@ Tried on a Galaxy A71 5G (Exynos 980, Mali-G76, Android 13, Linux 4.19) with Win
 - **Video is smooth**: YouTube in Chrome loses hardly a picture at 480p on that phone, where it showed one in two seconds without
   the GPU. Programs find the display through DXGI and are told when its next picture begins, a frame gives its place in the queue back, and
   windows are put together beside the program that draws.
+- The keyboard has more time to come by itself after a tap on a text field, for slower phones.
 - The taskbar goes away while a program fills the whole screen, as a video in full screen does.
 - **The time costs little**: programs read the performance counter from the processor, without a system call.
 

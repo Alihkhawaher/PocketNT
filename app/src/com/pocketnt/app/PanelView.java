@@ -523,7 +523,7 @@ final class PanelView extends View {
         if (caret.isEmpty()) {
             if (byItself && keyboardWanted) showKeyboard(false);
             byItself = false;
-        } else if (!keyboardWanted && SystemClock.uptimeMillis() - tapTime < 1500
+        } else if (!keyboardWanted && SystemClock.uptimeMillis() - tapTime < 2500
                 && caretWindow.contains((int) toDesktopX(tapX), (int) toDesktopY(tapY))) {
             byItself = true;
             tapTime = 0;
