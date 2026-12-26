@@ -35,13 +35,14 @@ struct Key {
     u8 out[8] = {};             // pixel shader: the same for each render target
     bool link_all = false;      // the next stage is not the rasterizer: it reads system values as plain registers
     bool dual_source = false;   // pixel shader: o1 is the second source of target 0's blending
+    bool second_first = false;  // pixel shader: o1 goes where o0 does, for GPUs without dual source blending
     u8 patch = 0;               // hull shader: control points that come in
     u32 pass = 0;               // hull shader: the registers that come in, for one that only passes its control points on
     std::vector<StreamOut> so;
     u32 so_stride[4] = {};
     u32 so_id = 0;              // which declaration that is
     bool operator==(const Key& o) const {
-        if (link_all != o.link_all || dual_source != o.dual_source || patch != o.patch || pass != o.pass || so_id != o.so_id) return false;
+        if (link_all != o.link_all || dual_source != o.dual_source || second_first != o.second_first || patch != o.patch || pass != o.pass || so_id != o.so_id) return false;
         for (int i = 0; i < 32; ++i) if (in[i] != o.in[i]) return false;
         for (int i = 0; i < 8; ++i) if (out[i] != o.out[i]) return false;
         return true;
@@ -60,6 +61,9 @@ struct Info {
 
 // The bytecode starts with the version token. On failure returns false and says why.
 bool translate(const u32* code, u32 words, const Key& key, u32 set, std::vector<u32>& out, Info& info, std::string& error);
+
+// SPIR-V 1.4 instead of 1.5, for Vulkan 1.1 with VK_KHR_spirv_1_4.
+void write_older();
 
 // Finds the bytecode in a DXBC container, for tests.
 const u32* find_code(const void* container, size_t size, u32& words);

@@ -580,7 +580,7 @@ private:
                 m_.decorate(r.link, Location, {0});
                 m_.decorate(r.link, spv::Index, {1});
             } else {
-                m_.decorate(r.link, Location, {i});
+                m_.decorate(r.link, Location, {stage_ == Stage::Pixel && key_.second_first && i < 2 ? 1 - i : i});
                 if (stage_ == Stage::Pixel && key_.dual_source && i == 0) m_.decorate(r.link, spv::Index, {0});
             }
             info_.outputs |= 1u << (i & 31);
@@ -1962,6 +1962,8 @@ public:
 };
 
 }  // namespace
+
+void write_older() { g_spirv = 0x00010400; }
 
 bool translate(const u32* code, u32 words, const Key& key, u32 set, std::vector<u32>& out, Info& info, std::string& error) {
     if (words < 2) {

@@ -57,6 +57,8 @@ enum Glsl : u32 {
     NClamp = 81,
 };
 
+inline u32 g_spirv = 0x00010500;  // the version written: 1.4 for a GPU before Vulkan 1.2
+
 class Module {
 public:
     u32 id() { return next_++; }
@@ -149,7 +151,7 @@ public:
     }
 
     std::vector<u32> finish(u32 model, u32 entry) {
-        std::vector<u32> out{0x07230203, 0x00010500, 0, next_, 0};
+        std::vector<u32> out{0x07230203, g_spirv, 0, next_, 0};
         auto add = [&](const std::vector<u32>& v) { out.insert(out.end(), v.begin(), v.end()); };
         add(head_);
         add(exts_);
