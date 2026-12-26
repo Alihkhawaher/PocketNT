@@ -40,7 +40,8 @@ constexpr u32 kAdapter = 0x40000040, kGpu = ::gpu::kGpuAdapter;
 constexpr u32 kLuidLow = 0x9A5E, kGpuLuidLow = 0x9A5F, kLuidHigh = 0;
 
 // D3DKMT_ADAPTERINFO {hAdapter, LUID, NumOfSources, bPrecisePresentRegionsPreferred}
-constexpr u32 kAdapterInfo[2][5] = {{kGpu, kGpuLuidLow, kLuidHigh, 1, 0}, {kAdapter, kLuidLow, kLuidHigh, 0, 0}};
+// The one that shows has the display: the software adapter where it is alone.
+constexpr u32 kAdapterInfo[2][5] = {{kGpu, kGpuLuidLow, kLuidHigh, 1, 0}, {kAdapter, kLuidLow, kLuidHigh, 0, 0}}, kAlone[5] = {kAdapter, kLuidLow, kLuidHigh, 1, 0};
 
 bool have_gpu() {
     static const bool yes = [] {
@@ -56,6 +57,15 @@ u32 display_luid() { return have_gpu() ? kGpuLuidLow : kLuidLow; }
 bool is_adapter(u32 h) { return h == kAdapter || (h == kGpu && have_gpu()); }
 bool is_luid(const u32* luid) { return luid[1] == kLuidHigh && (luid[0] == kLuidLow || (luid[0] == kGpuLuidLow && have_gpu())); }
 const char16_t* adapter_name(bool gpu) { return gpu ? u"PocketNT Graphics (Vulkan)" : u"Microsoft Basic Render Driver"; }
+constexpr u32 kTarget = 0x100;  // the display's number
+// The display shows 60 pictures a second, by the clock: there is no other sign of the real one here.
+constexpr u64 kPicture = 1'000'000'000 / 60;
+u32 blank_lines(u32 height) { return height / 24 + 1; }
+u64 display_clock() {
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return u64(t.tv_sec) * 1'000'000'000 + u64(t.tv_nsec);
+}
 // {vendor, device}
 constexpr u32 kIds[2][2] = {{0x1414, 0x8C}, {0x1010, 0x4E54}};
 
@@ -69,7 +79,7 @@ NTSTATUS list_adapters(u64 count_at, u64 list) {
     u32 all = have_gpu() ? 2 : 1;
     if (list) {
         if (n < all) return st::BUFFER_TOO_SMALL;
-        std::memcpy(gp<void>(list), kAdapterInfo[2 - all], all * sizeof kAdapterInfo[0]);
+        std::memcpy(gp<void>(list), all == 1 ? kAlone : kAdapterInfo[0], all * sizeof kAlone);
     }
     n = all;
     return st::SUCCESS;
@@ -245,9 +255,43 @@ NTSYS(NtUserGetDisplayConfigBufferSizes) {
 }
 
 // NtUserQueryDisplayConfig(flags, count of paths*, paths, topology*, ..): the kernel's paths are not
-// the public DISPLAYCONFIG_PATH_INFO but 0xd8 bytes each, which user32 takes apart. We do not know
-// what is in them; a wrong answer makes user32 write past the caller's arrays.
-NTSYS(NtUserQueryDisplayConfig) { return st::NOT_SUPPORTED; }
+// the public DISPLAYCONFIG_PATH_INFO but bigger, and hold the modes too; user32 takes them apart. What is
+// in them was seen by asking a Windows with two displays, and by looking at what QueryDisplayConfig
+// makes of each value. A wrong answer makes user32 write past the caller's arrays, so 26H2,
+// where nobody has looked yet, gets none.
+NTSYS(NtUserQueryDisplayConfig) {
+    if (g_config.build >= 26300) return st::NOT_SUPPORTED;
+    if (!c.arg(1) || !c.arg(2)) return st::INVALID_PARAMETER;
+    u32& n = *gp<u32>(c.arg(1));
+    if (n < 1) return st::BUFFER_TOO_SMALL;
+    n = 1;
+    const u32 w = u32(screen()->width), h = u32(screen()->height), all_w = w + 160, all_h = h + blank_lines(h), rate = all_w * all_h * 60;
+    struct Path {
+        u32 valid[2], unknown0[2], luid[2], source, target;
+        u32 pixel_rate[2], lines[2], pictures[2], active[2], total[2], standard, order;  // DISPLAYCONFIG_VIDEO_SIGNAL_INFO
+        u32 technology, unknown1, width, height, format, unknown2, rotation, scaling, unknown3, x, y;
+        u32 path_w, path_h, unknown4[2], left, top, right, bottom, unknown5[6], unknown6, unknown7[8];
+    } q{};
+    static_assert(sizeof q == 0xD8);
+    q.valid[0] = 0x820B8F, q.valid[1] = 0xE10DF400;  // which of these are there, that it is connected and in use
+    q.luid[0] = display_luid(), q.luid[1] = kLuidHigh;
+    q.target = kTarget;
+    q.pixel_rate[0] = rate;
+    q.lines[0] = rate, q.lines[1] = all_w;
+    q.pictures[0] = 60, q.pictures[1] = 1;
+    q.active[0] = w, q.active[1] = h, q.total[0] = all_w, q.total[1] = all_h;
+    q.standard = 255, q.order = 1;  // none, progressive
+    q.technology = 0x80000000;      // built in
+    q.unknown1 = 5;
+    q.width = w, q.height = h, q.format = 21;  // A8R8G8B8
+    q.unknown2 = 0x300;
+    q.rotation = q.scaling = 1;
+    q.path_w = q.right = w, q.path_h = q.bottom = h;
+    q.unknown6 = 8;
+    std::memcpy(gp<void>(c.arg(2)), &q, sizeof q);
+    if (c.arg(3)) *gp<u32>(c.arg(3)) = 1;  // DISPLAYCONFIG_TOPOLOGY_INTERNAL
+    return st::SUCCESS;
+}
 
 // NtUserDisplayConfigGetDeviceInfo(header {type, size, LUID, id})
 NTSYS(NtUserDisplayConfigGetDeviceInfo) {
@@ -255,6 +299,7 @@ NTSYS(NtUserDisplayConfigGetDeviceInfo) {
     if (!p) return st::INVALID_PARAMETER;
     i32 type = *gp<i32>(p);
     u32 size = *gp<u32>(p + 4);
+    PN_TRACE("    display info %d, %u bytes, of %x:%x, %x", type, size, gp<u32>(p + 8)[1], gp<u32>(p + 8)[0], gp<u32>(p + 8)[2]);
     if (size < 0x14) return st::INVALID_PARAMETER;
     if (type != 1 && !is_luid(gp<u32>(p + 8))) return st::INVALID_PARAMETER;
     bool gpu = *gp<u32>(p + 8) == kGpuLuidLow;
@@ -273,6 +318,11 @@ NTSYS(NtUserDisplayConfigGetDeviceInfo) {
         if (size < 0x114) return st::INVALID_PARAMETER;
         put(p + 0x14, gpu ? u"\\\\?\\ROOT#PocketNT#0000" : u"\\\\?\\ROOT#BasicRender#0000");
         return st::SUCCESS;
+    case 9:  // GET_ADVANCED_COLOR_INFO {flags, encoding: RGB, bits a channel}
+        if (size < 0x20) return st::INVALID_PARAMETER;
+        gp<u32>(p + 0x14)[0] = gp<u32>(p + 0x14)[1] = 0;
+        gp<u32>(p + 0x14)[2] = 8;
+        return st::SUCCESS;
     case -21:  // to DXGI: the adapter, first as the one that shows, then as the one that draws
         if (size < 0x808) return st::INVALID_PARAMETER;
         std::memset(gp<void>(p + 0x14), 0, size - 0x14);
@@ -281,6 +331,17 @@ NTSYS(NtUserDisplayConfigGetDeviceInfo) {
             gp<u32>(at)[2] = kIds[gpu][1];
             gp<u32>(at)[6] = gpu ? 1105 : 2000;
             put(at + 0x1C, adapter_name(gpu));
+        }
+        if (gp<u32>(p + 8)[0] == display_luid() && gp<u32>(p + 8)[2] == 0) {  // and its display, or there is no IDXGIOutput
+            const u32 w = u32(screen()->width), h = u32(screen()->height);
+            gp<Rect>(p + 0x66C)[0] = {0, 0, i32(w), i32(h)};
+            put(p + 0x67C, u"\\\\.\\DISPLAY1");
+            // {target, in use, width, height, format, pictures a second x 2, rotation, scaling, rectangle, .., bits a channel}
+            const u32 shown[] = {kTarget, 1, w, h, 4, 60, 1, 1, 1, 0, 0, w, h, 0, 0, 8};
+            std::memcpy(gp<void>(p + 0x77C), shown, sizeof shown);
+            // Red, green, blue and white of sRGB in 1/1024; the darkest, the brightest and the brightest whole picture in 1/10000 nit.
+            const u32 colours[] = {655, 338, 307, 614, 154, 61, 320, 337, 5000, 2700000, 2700000};
+            std::memcpy(gp<void>(p + 0x7C0), colours, sizeof colours);
         }
         return st::SUCCESS;
     }
@@ -582,13 +643,22 @@ NTSYS(NtGdiDdDDIPresent) {
 NTSYS(NtGdiDdDDIGetScanLine) {
     u64 p = c.arg(0);
     if (!p || !is_adapter(*gp<u32>(p))) return st::INVALID_PARAMETER;
-    timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    constexpr u64 kPicture = 1'000'000'000 / 60;
-    u64 height = static_cast<u64>(screen()->height), blank = height / 24 + 1;
-    u64 line = (u64(t.tv_sec) * 1'000'000'000 + u64(t.tv_nsec)) % kPicture * (height + blank) / kPicture;
+    u64 height = static_cast<u64>(screen()->height), blank = blank_lines(u32(height));
+    u64 line = display_clock() % kPicture * (height + blank) / kPicture;
     *gp<u8>(p + 8) = line >= height;
     *gp<u32>(p + 0xC) = static_cast<u32>(line >= height ? 0 : line);
+    return st::SUCCESS;
+}
+
+// D3DKMT_WAITFORVERTICALBLANKEVENT {hAdapter, hDevice, source}: browsers begin a picture when this returns. Where it
+// fails they sleep instead, after the work is done, and miss every other picture.
+NTSYS(NtGdiDdDDIWaitForVerticalBlankEvent) {
+    u64 p = c.arg(0);
+    if (!p || !is_adapter(*gp<u32>(p)) || *gp<u32>(p + 8)) return st::INVALID_PARAMETER;
+    const u64 now = display_clock(), height = static_cast<u64>(screen()->height), all = height + blank_lines(u32(height));
+    const u64 blank = now / kPicture * kPicture + kPicture * height / all, until = blank > now ? blank : blank + kPicture;
+    timespec t{time_t(until / 1'000'000'000), long(until % 1'000'000'000)};
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, nullptr) == EINTR) {}
     return st::SUCCESS;
 }
 

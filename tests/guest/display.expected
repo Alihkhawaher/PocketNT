@@ -1,0 +1,7 @@
+config: 0, 1 path, 2 modes
+active: yes, 60/1 a second, as big as the screen: yes
+output: \\.\DISPLAY1, as big as the screen: yes, the primary monitor: yes
+60 pictures: 0, a second: yes
+hidden, SC_MAXIMIZE: visible yes, maximized yes
+hidden and maximized, SC_MAXIMIZE: visible no, maximized yes
+[exit 0]
