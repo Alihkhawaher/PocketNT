@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <unistd.h>
 
@@ -99,6 +101,34 @@ static std::string callers(Call& c) {
     return bt;
 }
 
+// POCKETNT_COUNT=10 logs every that many seconds which services this process called most, and for how long.
+static void count_call(u32 ssn, u64 ns) {
+    struct Count { std::atomic<u32> calls; std::atomic<u64> ns; };
+    static auto* all = new Count[0x10000]();
+    static const u64 every = std::strtoull(std::getenv("POCKETNT_COUNT"), nullptr, 10) * 1000000000ull;
+    static std::atomic<u64> since{0};
+    auto& n = all[ssn & 0xFFFF];
+    n.calls.fetch_add(1, std::memory_order_relaxed);
+    n.ns.fetch_add(ns, std::memory_order_relaxed);
+    const u64 now = std::chrono::steady_clock::now().time_since_epoch().count();
+    u64 from = since.load();
+    if (!from) since.compare_exchange_strong(from, now);
+    if (!from || now - from < every || !since.compare_exchange_strong(from, now)) return;
+    std::vector<std::array<u64, 3>> top;
+    u64 calls = 0;
+    for (u32 i = 0; i < 0x10000; ++i)
+        if (u32 k = all[i].calls.exchange(0)) top.push_back({k, all[i].ns.exchange(0), i}), calls += k;
+    std::sort(top.rbegin(), top.rend());
+    const double s = (now - from) / 1e9;
+    std::string line;
+    char b[96];
+    for (size_t i = 0; i < top.size() && i < 16; ++i) {
+        std::snprintf(b, sizeof(b), " %s %.0f/s %.1f us,", syscall_name(u32(top[i][2])), top[i][0] / s, top[i][1] / 1e3 / top[i][0]);
+        line += b;
+    }
+    logf("[count] %.0f calls a second:%s", calls / s, line.c_str());
+}
+
 void dispatch_syscall(u32 ssn, Call& c) {
     const Slot& s = g_table[ssn & 0xFFFF];
     u64 r;
@@ -134,6 +164,8 @@ void dispatch_syscall(u32 ssn, Call& c) {
         const u64 args[4] = {c.x(0), c.x(1), c.x(2), c.x(3)};
         const auto began = std::chrono::steady_clock::now();
         r = s.fn(c);
+        static const bool count = std::getenv("POCKETNT_COUNT") != nullptr;
+        if (count) count_call(ssn, (std::chrono::steady_clock::now() - began).count());
         if (slow) {
             auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
             if (u64(ms) >= slow)
