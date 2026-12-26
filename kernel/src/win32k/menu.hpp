@@ -41,6 +41,7 @@ void destroy_menu(u64 h);
 void menus_gone(u32 pid);
 // The label without the accelerator marks; mark: the underlined character's index, or -1.
 std::u16string item_label(const MenuItem& x, int* mark = nullptr);
+std::u16string item_shown(const MenuItem& x, int* mark = nullptr);  // the same as it is drawn (bidi.hpp)
 char16_t item_mnemonic(const MenuItem& x);  // upper case, or 0
 // Lays out the bar's items; relative to the window.
 void menu_bar_layout(Window* w, Menu* m, i32 left, i32 top, i32 right);

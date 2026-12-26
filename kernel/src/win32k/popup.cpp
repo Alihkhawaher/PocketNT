@@ -102,7 +102,7 @@ struct Tracker {
             if (x.separator()) continue;
             bool bold = x.state & MFS_DEFAULT;
             if ((x.type & MFT_OWNERDRAW) && x.measured) text = std::max(text, x.cx);
-            else text = std::max(text, width_of(item_label(x), bold) + (x.bmp == ~0ull ? x.cx : 0));
+            else text = std::max(text, width_of(item_shown(x), bold) + (x.bmp == ~0ull ? x.cx : 0));
             std::u16string s = shortcut(x);
             if (!s.empty()) keys = std::max(keys, width_of(s, false) + dp(24));
         }
@@ -203,7 +203,7 @@ struct Tracker {
         }
         int mark;
         bool bold = y.state & MFS_DEFAULT;
-        std::u16string s = item_label(y, &mark), keys = shortcut(y);
+        std::u16string s = item_shown(y, &mark), keys = shortcut(y);
         i32 ty = (r.top + r.bottom) / 2 - dp(8);
         p.text(intersect(r, view), r.left + dp(kLeft), ty, s, ink, bold);
         if (mark >= 0) {

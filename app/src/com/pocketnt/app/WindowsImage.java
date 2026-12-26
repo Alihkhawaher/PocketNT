@@ -47,9 +47,8 @@ final class WindowsImage {
                     "c01b6f474c772093159b63fb3a168d2666556b223d288f67efc37c4fbaeddd25"),
             new WindowsImage(OLDER, BUILD_24H2, "zh", "e8cb0820-53b3-437e-b13d-e4f133a4a686", "zh-cn", 4734426500L,
                     "4b6ba0b441faf2efc0424497714482167f77e3c87d5a53713e262ef0d83c6926"),
-            // Microsoft's catalogue of that time has SHA-1 sums only.
             new WindowsImage(OLDER, BUILD_24H2, "ar", "b5103e1b-986f-4e22-aa36-f6766749953a", "ar-sa", 4474231756L,
-                    "31b37f282fa1fe5b8ea8cb2613069ce624230013"),
+                    "0721c02bdb51ea9708e2aa9918b99e927ed18bf4d8f42ba1d6875d1f85673579"),
     };
 
     final String version;   // as Microsoft calls it
@@ -58,9 +57,9 @@ final class WindowsImage {
     final String url;
     final long size;
     final boolean tested;   // the app offers one that is not, but never chooses it itself
-    private final String stem, sum;  // SHA-256, or SHA-1 with its 40 digits
+    private final String stem, sha256;
 
-    private WindowsImage(String version, String build, String language, String id, String culture, long size, String sum) {
+    private WindowsImage(String version, String build, String language, String id, String culture, long size, String sha256) {
         boolean chinese = language.equals("zh"), arabic = language.equals("ar");
         this.version = version;
         this.language = language;
@@ -68,8 +67,8 @@ final class WindowsImage {
         this.url = SERVER + id + "/" + build + culture + ".esd";
         this.size = size;
         this.stem = "Windows11-" + version + "-Arm64-" + (chinese ? "Chinese-Simplified" : arabic ? "Arabic" : "English");
-        this.sum = sum;
-        this.tested = !arabic;
+        this.sha256 = sha256;
+        this.tested = !arabic || version.equals("24H2");
     }
 
     /** The one with this many bytes, which differ for all of them; null for a file that is none of them. */
@@ -254,7 +253,7 @@ final class WindowsImage {
     void check(Context ctx, Uri file, Progress progress) throws IOException, InterruptedException {
         MessageDigest d;
         try {
-            d = MessageDigest.getInstance(sum.length() == 40 ? "SHA-1" : "SHA-256");
+            d = MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new IOException(e);
         }
@@ -271,7 +270,7 @@ final class WindowsImage {
         }
         StringBuilder hex = new StringBuilder();
         for (byte x : d.digest()) hex.append(String.format("%02x", x));
-        if (!hex.toString().equals(sum)) throw new Damaged();
+        if (!hex.toString().equals(sha256)) throw new Damaged();
     }
 
     /** From here on it is a file like any other in the folder. */

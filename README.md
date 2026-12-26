@@ -3,8 +3,8 @@
 # PocketNT
 
 > **This branch is a modified build of PocketNT 0.1.6, changed by Technlov (technlov.com) on 26 December 2026. It is not an official
-> release.** It is the source of the app "PocketNT (Technlov)" 0.1.6.1: support for GPUs with Vulkan 1.1, smooth video in Chrome, the
-> app in Arabic, and Arabic (not tested) among the languages of Windows, all under the same license, GPL-3.0. The changes were offered to PocketNT from the branch `old-phones`. For the app itself
+> release.** It is the source of the app "PocketNT (Technlov)" 0.1.6.2: support for GPUs with Vulkan 1.1, smooth video in Chrome, the
+> app in Arabic, and an Arabic Windows (24H2 tested, 26H2 not yet), all under the same license, GPL-3.0. The changes were offered to PocketNT from the branch `old-phones`. For the app itself
 > go to [everettjf/PocketNT](https://github.com/everettjf/PocketNT). `pntd3d.dll` and `pntaudio.dll` in the app are those of PocketNT's
 > release 0.1.2, whose source (`driver/umd`, `driver/audio`) is the same here; the rest is built from this branch, without
 > `android:debuggable` and with the app id `com.pocketnt.app.test`, so that it installs beside the official app.
