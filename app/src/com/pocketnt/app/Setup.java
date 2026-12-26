@@ -677,7 +677,7 @@ final class Setup {
 
     private void add(LinearLayout to, Button b) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.leftMargin = to.getChildCount() > 0 ? dp(4) : -dp(4);  // a button has 4 dp around it
+        lp.setMarginStart(to.getChildCount() > 0 ? dp(4) : -dp(4));  // a button has 4 dp around it
         to.addView(b, lp);
     }
 
