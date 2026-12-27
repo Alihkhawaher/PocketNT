@@ -71,8 +71,12 @@ std::string address_base(const std::u16string& name) {
         struct stat sb;
         return fstat(win32k::kSessionFd, &sb) == 0 ? static_cast<u64>(sb.st_ino) : static_cast<u64>(getpid());
     }();
+    std::u16string upper = upcase(name);
+    // Other names of the pipe of lsass, as the registry has them for the driver (Services\Npfs\Aliases).
+    for (const char16_t* alias : {u"LSARPC", u"SAMR", u"NETLOGON"})
+        if (upper == alias) upper = u"LSASS";
     u64 h = 0xCBF29CE484222325;
-    for (char16_t ch : upcase(name)) h = (h ^ ch) * 0x100000001B3;
+    for (char16_t ch : upper) h = (h ^ ch) * 0x100000001B3;
     char buf[80];
     std::snprintf(buf, sizeof buf, "pocketnt-pipe.%llx.%016llx.", static_cast<unsigned long long>(session),
                   static_cast<unsigned long long>(h));
@@ -270,6 +274,15 @@ NTSTATUS pipe_open(const std::u16string& name, u32 access, u32 options, std::sha
         if (address_taken(address)) any = true, missing = 0;
         else ++missing;
     }
+    if (!any && upcase(name) == u"WKSSVC" && win32k::want_services()) {  // it starts when it is asked for
+        static std::atomic<bool> gave_up{false};
+        win32k::want_workstation();
+        for (int k = 0; k < 600 && !gave_up; ++k) {
+            ::usleep(15000);
+            if (address_taken(base + "1") || address_taken(base + "2")) return pipe_open(name, access, options, out);
+        }
+        gave_up = true;
+    }
     return any ? PIPE_NOT_AVAILABLE : st::OBJECT_NAME_NOT_FOUND;  // all busy: WaitNamedPipe, then again
 }
 
@@ -316,7 +329,13 @@ NTSYS(NtCreateNamedPipeFile) {
             if (inst->marker < 0 && errno != EADDRINUSE) return st::INSUFFICIENT_RESOURCES;
         }
         if (inst->marker < 0) return only ? st::ACCESS_DENIED : INSTANCE_NOT_AVAILABLE;
-        fd = listener(inst->address, messages);
+        // RPC keeps an instance that can neither be read nor written, so that the name stays its own. No client is to get it.
+        if (c.arg32(1) & (0xC0000000 | 0x10000000 | 0x02000000 | 0x3)) {
+            fd = listener(inst->address, messages);
+        } else {
+            fd = ::socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+            inst->state = PipeState::Disconnected;
+        }
         if (fd < 0) return st::INSUFFICIENT_RESOURCES;
     }
     auto f = pipe_file(fd, name, c.arg32(6), messages);

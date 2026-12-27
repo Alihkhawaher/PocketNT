@@ -26,6 +26,7 @@
 #include "handle_table.hpp"
 #include "ring.hpp"
 #include "server_dispatch.hpp"
+#include "triangle.hpp"
 
 using namespace pntvk;
 
@@ -43,6 +44,12 @@ struct PhysicalDeviceState {
     std::vector<VkQueueFamilyProperties> queues;
 };
 
+struct LogicalDeviceState {
+    VkDevice device = VK_NULL_HANDLE;
+    VkQueue queue = VK_NULL_HANDLE;
+    u32 queue_family = 0;
+};
+
 struct VulkanDaemon final : ControlHandler, Backend {
     Header* header = nullptr;
     VkInstance instance = VK_NULL_HANDLE;
@@ -50,6 +57,7 @@ struct VulkanDaemon final : ControlHandler, Backend {
     std::vector<VkExtensionProperties> instance_exts;
     std::vector<u64> physical_handles;
     HandleTable<PhysicalDeviceState> physicals;
+    HandleTable<LogicalDeviceState> devices;
     u32 next_mem_id = 1;
 
     bool init(bool probe) {
@@ -120,10 +128,8 @@ struct VulkanDaemon final : ControlHandler, Backend {
     }
 
     ~VulkanDaemon() override {
-        if (instance != VK_NULL_HANDLE) {
-            vkDestroyInstance(instance, nullptr);
-            instance = VK_NULL_HANDLE;
-        }
+        // The process ends with it, and the driver frees what programs left behind, devices too.
+        instance = VK_NULL_HANDLE;
     }
 
     static u64 read_handle(const u8* in, u32 in_size) {
@@ -231,6 +237,52 @@ struct VulkanDaemon final : ControlHandler, Backend {
             std::memcpy(out.data(), &p, sizeof(p));
             return 0;
         }
+        case Op::CreateDevice: {
+            auto pd = physicals.get(read_handle(in, in_size));
+            if (!pd) return -1;
+            u32 qfam = 0;
+            for (u32 i = 0; i < pd->queues.size(); ++i) {
+                if (pd->queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+                    qfam = i;
+                    break;
+                }
+            }
+            const float prio = 1.0f;
+            VkDeviceQueueCreateInfo qci{};
+            qci.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+            qci.queueFamilyIndex = qfam;
+            qci.queueCount = 1;
+            qci.pQueuePriorities = &prio;
+            VkDeviceCreateInfo dci{};
+            dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+            dci.queueCreateInfoCount = 1;
+            dci.pQueueCreateInfos = &qci;
+            VkDevice dev = VK_NULL_HANDLE;
+            if (vkCreateDevice(pd->device, &dci, nullptr, &dev) != VK_SUCCESS || dev == VK_NULL_HANDLE) return -1;
+            auto st = std::make_shared<LogicalDeviceState>();
+            st->device = dev;
+            st->queue_family = qfam;
+            vkGetDeviceQueue(dev, qfam, 0, &st->queue);
+            const u64 dh = devices.insert(std::move(st));
+            if (!dh) {
+                vkDestroyDevice(dev, nullptr);
+                return -1;
+            }
+            out.resize(sizeof(u64));
+            std::memcpy(out.data(), &dh, sizeof(u64));
+            return 0;
+        }
+        case Op::DestroyDevice: {
+            const u64 dh = read_handle(in, in_size);
+            auto st = devices.get(dh);
+            if (!st) return -1;
+            devices.erase(dh);
+            if (st->device != VK_NULL_HANDLE) {
+                vkDeviceWaitIdle(st->device);
+                vkDestroyDevice(st->device, nullptr);
+            }
+            return 0;
+        }
         default:
             return -1;
         }
@@ -269,6 +321,12 @@ int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--probe") == 0) {
         VulkanDaemon daemon;
         return daemon.init(true) ? 0 : 1;
+    }
+    if (argc > 1 && std::strcmp(argv[1], "--triangle") == 0) {
+        VulkanDaemon daemon;
+        if (!daemon.init(false) || daemon.physical_handles.empty()) return 1;
+        auto first = daemon.physicals.get(daemon.physical_handles[0]);
+        return first && run_triangle_test(first->device) ? 0 : 1;
     }
 
     constexpr int kCtlFd = 0;

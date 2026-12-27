@@ -1,5 +1,36 @@
 # Changelog
 
+## Not released yet
+
+- **The virtual mouse's buttons are easier to fold**: a round button with an arrow does it, where there were only small dots. *Mouse buttons* in the menu
+  hides them altogether, for those who use only the gestures.
+- The handle of the menu keeps clear of a camera at the left edge. By [@felix021](https://github.com/felix021) ([#186](https://github.com/everettjf/PocketNT/pull/186)).
+- Direct3D 11 programs that read a buffer from its middle draw right on Adreno GPUs such as the 750. By
+  [@felix021](https://github.com/felix021) ([#188](https://github.com/everettjf/PocketNT/pull/188)).
+- The log says when a program's process disappeared without a word, instead of giving it an error code only. By
+  [@felix021](https://github.com/felix021) ([#187](https://github.com/everettjf/PocketNT/pull/187)).
+- `pntvk --triangle` draws a first triangle with Vulkan, as a test. By [@BaranBey1331](https://github.com/BaranBey1331) ([#164](https://github.com/everettjf/PocketNT/pull/164)).
+
+## 0.2.2
+
+- **Updates in the app**: when there is a new version, PocketNT shows what is new in it, and in those between. *Update* downloads it and opens
+  Android's installer, which asks before it installs. *Later* and *Skip this version* are there as before. Google Play Protect may offer to scan
+  the new version first.
+- **Take out the program works for more installers**: Firefox's, Helium's and Notepad++'s for ARM64 are tested. The message that a 32-bit program
+  cannot run offers it, and when there is more than one program inside, the main one is first in the list. In Start it
+  has the name the program gives itself, so Helium is no longer *chrome*. By
+  [@BaranBey1331](https://github.com/BaranBey1331) ([#171](https://github.com/everettjf/PocketNT/pull/171)).
+- **The virtual mouse takes less room**: its buttons are smaller, can be moved, and fold to one small button. Without them the gestures work: a tap
+  with two fingers is the right button, two fingers scroll ([#173](https://github.com/everettjf/PocketNT/issues/173)).
+- **Mouse and trackpad for Windows only**: a choice in the menu while one is connected. Android then keeps no gestures and no edges of the
+  screen for itself. After an idea and code by [@xuzhunzhi](https://github.com/xuzhunzhi) ([#155](https://github.com/everettjf/PocketNT/pull/155)). Tested with a simulated mouse and trackpad; please
+  say how your trackpad does.
+- **Keep clear of the camera and the gesture bar**: a choice in *Display*, for phones where they cover a part of the desktop ([#176](https://github.com/everettjf/PocketNT/issues/176)).
+- **Which GPU draws** is said in *Display*. Task Manager does not list the GPU, also where Windows is drawn with it ([#75](https://github.com/everettjf/PocketNT/issues/75)).
+- **System Properties** opens without an error, and programs learn the name of the workgroup ([#176](https://github.com/everettjf/PocketNT/issues/176)).
+- **Better Spanish**, by [@juliogiraldo](https://github.com/juliogiraldo) ([#175](https://github.com/everettjf/PocketNT/pull/175)).
+- **A first step to Vulkan for Windows programs**, by [@BaranBey1331](https://github.com/BaranBey1331) ([#135](https://github.com/everettjf/PocketNT/pull/135)). Programs do not use it yet.
+
 ## 0.2.1
 
 **Windows stays open, and much of what you wrote for PocketNT is in it.**

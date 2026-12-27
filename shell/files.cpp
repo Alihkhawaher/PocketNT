@@ -345,6 +345,53 @@ std::wstring clean_app_name(const std::wstring &installer) {
     return s.empty() ? L"App" : s;
 }
 
+// Strips trailing version numbers and installer tags strictly for EXE name matching,
+// without altering the folder name returned by clean_app_name().
+std::wstring match_app_name(const std::wstring &installer) {
+    std::wstring s = clean_app_name(installer);
+    static const wchar_t *const kSuffixes[] = {L"setup", L"installer", L"arm64", L"aarch64", L"x64",
+                                               L"win64", L"win32", L"windows", L"win", L"portable"};
+    bool changed = true;
+    while (changed && s.size() > 2) {
+        changed = false;
+        while (s.size() > 2 && (s.back() == L' ' || s.back() == L'-' || s.back() == L'_' || s.back() == L'.')) {
+            s.pop_back();
+            changed = true;
+        }
+        size_t end = s.size(), start = end;
+        while (start > 0 && ((s[start - 1] >= L'0' && s[start - 1] <= L'9') || s[start - 1] == L'.')) --start;
+        if (start > 0 && start < end && (s[start - 1] == L' ' || s[start - 1] == L'-' || s[start - 1] == L'_')) {
+            if (start >= 2) {
+                s.resize(start - 1);
+                changed = true;
+                continue;
+            }
+        }
+        std::wstring low = lower_copy(s);
+        for (const wchar_t *suf : kSuffixes) {
+            const size_t len = wcslen(suf);
+            if (low.size() > len && low.compare(low.size() - len, len, suf) == 0) {
+                const wchar_t prev = low[low.size() - len - 1];
+                if (prev == L' ' || prev == L'-' || prev == L'_' || prev == L'.') {
+                    s.resize(low.size() - len - 1);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+    }
+    return lower_copy(s);
+}
+
+std::wstring relative_lower(const std::wstring &low_full, const std::wstring &low_root) {
+    if (!low_root.empty() && low_full.rfind(low_root, 0) == 0) {
+        size_t pos = low_root.size();
+        while (pos < low_full.size() && (low_full[pos] == L'\\' || low_full[pos] == L'/')) ++pos;
+        return low_full.substr(pos);
+    }
+    return low_full;
+}
+
 bool ensure_dir(const std::wstring &path) {
     if (path.empty()) return false;
     return SHCreateDirectoryExW(nullptr, path.c_str(), nullptr) == ERROR_SUCCESS || GetLastError() == ERROR_ALREADY_EXISTS ||
@@ -543,24 +590,89 @@ bool run_7z_extract(const std::wstring &sevenz, const std::wstring &archive, con
     return code == 0 || code == 1;  // 7-Zip exit code 1 is a non-fatal warning
 }
 
-void find_archives(const std::wstring &dir, int depth, std::vector<std::wstring> &out) {
+bool has_archive_magic(const std::wstring &full) {
+    HANDLE f = CreateFileW(full.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    BYTE head[6] = {};
+    DWORD got = 0;
+    const BOOL ok = ReadFile(f, head, sizeof head, &got, nullptr);
+    CloseHandle(f);
+    if (!ok || got < 2) return false;
+    if (got >= 6 && head[0] == 0x37 && head[1] == 0x7A && head[2] == 0xBC && head[3] == 0xAF && head[4] == 0x27 && head[5] == 0x1C)
+        return true;  // 7z
+    if (got >= 4 && head[0] == 0x50 && head[1] == 0x4B && head[2] == 0x03 && head[3] == 0x04) return true;  // zip
+    if (got >= 4 && head[0] == 0x4D && head[1] == 0x53 && head[2] == 0x43 && head[3] == 0x46) return true;  // cab
+    if (got >= 6 && head[0] == 0xFD && head[1] == 0x37 && head[2] == 0x7A && head[3] == 0x58 && head[4] == 0x5A && head[5] == 0x00)
+        return true;  // xz
+    if (head[0] == 0x1F && head[1] == 0x8B) return true;  // gzip
+    return false;
+}
+
+struct ArchiveEntry {
+    std::wstring path;
+    int arch_tier = 1;     // 2 = arm64/aarch64, 1 = neutral, 0 = 32-bit x86
+    int payload_tier = 1;  // 2 = core/app/extensionless, 1 = neutral, 0 = secondary (locale/doc/redist)
+    ULONGLONG bytes = 0;
+    int depth = 0;
+    std::wstring sort_key;
+};
+
+int archive_arch_tier(const std::wstring &low_path) {
+    if (low_path.find(L"arm64") != std::wstring::npos || low_path.find(L"aarch64") != std::wstring::npos) return 2;
+    if (low_path.find(L"x86") != std::wstring::npos || low_path.find(L"ia32") != std::wstring::npos ||
+        low_path.find(L"win32") != std::wstring::npos || low_path.find(L"i386") != std::wstring::npos ||
+        low_path.find(L"i686") != std::wstring::npos)
+        return 0;
+    return 1;
+}
+
+int archive_payload_tier(const std::wstring &low_path, const wchar_t *file_name) {
+    if (low_path.find(L"locale") != std::wstring::npos || low_path.find(L"lang") != std::wstring::npos ||
+        low_path.find(L"doc") != std::wstring::npos || low_path.find(L"sample") != std::wstring::npos ||
+        low_path.find(L"redist") != std::wstring::npos || low_path.find(L"debug") != std::wstring::npos ||
+        low_path.find(L"pdb") != std::wstring::npos)
+        return 0;
+    if (!*PathFindExtensionW(file_name) || low_path.find(L"core") != std::wstring::npos ||
+        low_path.find(L"app") != std::wstring::npos || low_path.find(L"program") != std::wstring::npos ||
+        low_path.find(L"dist") != std::wstring::npos || low_path.find(L"release") != std::wstring::npos)
+        return 2;
+    return 1;
+}
+
+bool archive_better(const ArchiveEntry &a, const ArchiveEntry &b) {
+    if (a.arch_tier != b.arch_tier) return a.arch_tier > b.arch_tier;
+    if (a.payload_tier != b.payload_tier) return a.payload_tier > b.payload_tier;
+    if (a.bytes != b.bytes) return a.bytes > b.bytes;
+    if (a.depth != b.depth) return a.depth < b.depth;
+    return a.sort_key < b.sort_key;
+}
+
+void find_archives(const std::wstring &dir, const std::wstring &low_root, int depth, std::vector<ArchiveEntry> &out) {
     if (depth > 3) return;
     WIN32_FIND_DATAW fd{};
     HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return;
     do {
         if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;
         std::wstring full = dir + L"\\" + fd.cFileName;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            find_archives(full, depth + 1, out);
-        } else if (one_of(fd.cFileName, L".7z .zip .cab .tar .gz .xz ")) {
-            out.push_back(full);
+            find_archives(full, low_root, depth + 1, out);
+        } else if (one_of(fd.cFileName, L".7z .zip .cab .tar .gz .xz ") ||
+                   (!*PathFindExtensionW(fd.cFileName) && has_archive_magic(full))) {
+            // Also picks up extensionless embedded payloads (e.g. Firefox's `[0]` 7-Zip stream).
+            std::wstring low = lower_copy(full);
+            std::wstring rel = relative_lower(low, low_root);
+            const ULONGLONG bytes = (ULONGLONG(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
+            out.push_back({std::move(full), archive_arch_tier(rel), archive_payload_tier(rel, fd.cFileName), bytes, depth,
+                           std::move(rel)});
         }
     } while (FindNextFileW(h, &fd));
     FindClose(h);
 }
 
 bool is_helper_exe(const std::wstring &low_stem) {
+    if (low_stem == L"setup" || low_stem == L"installer" || low_stem == L"install" || low_stem == L"stub") return true;
     static const wchar_t *const kSkip[] = {L"unins", L"uninstall", L"elevate", L"crashpad", L"update", L"squirrel",
                                            L"helper", L"vcredist", L"dxsetup", L"createdump", L"7z"};
     for (const wchar_t *tok : kSkip)
@@ -570,20 +682,67 @@ bool is_helper_exe(const std::wstring &low_stem) {
 
 struct Candidate {
     std::wstring path;
-    WORD machine;
-    int score;
+    WORD machine = 0;
+    int arch_tier = 0;   // 2 = native ARM64, 1 = x64 (Prism)
+    int role_tier = 1;   // 1 = primary app binary, 0 = secondary helper/agent/service
+    int name_tier = 0;   // 3 = exact match, 2 = prefix/word match, 1 = substring, 0 = none
+    int layout_tier = 0; // +2 outside $PLUGINSDIR, +2 sibling DLLs, +1 payload dir (core/app/bin/program/release)
+    ULONGLONG bytes = 0;
+    int depth = 0;
+    std::wstring sort_key;
 };
 
-void find_arm64_exes(const std::wstring &dir, int depth, const std::wstring &low_app, std::vector<Candidate> &out) {
+bool candidate_better(const Candidate &a, const Candidate &b) {
+    if (a.arch_tier != b.arch_tier) return a.arch_tier > b.arch_tier;
+    if (a.role_tier != b.role_tier) return a.role_tier > b.role_tier;
+    if (a.name_tier != b.name_tier) return a.name_tier > b.name_tier;
+    if (a.layout_tier != b.layout_tier) return a.layout_tier > b.layout_tier;
+    if (a.bytes != b.bytes) return a.bytes > b.bytes;
+    if (a.depth != b.depth) return a.depth < b.depth;
+    return a.sort_key < b.sort_key;
+}
+
+int name_match_tier(const std::wstring &low_stem, const std::wstring &low_app) {
+    if (low_app.empty() || low_stem.empty()) return 0;
+    if (low_stem == low_app) return 3;
+    auto is_word_sep = [](wchar_t ch) { return ch == L' ' || ch == L'-' || ch == L'_' || ch == L'.'; };
+    if (low_stem.rfind(low_app, 0) == 0 && low_stem.size() > low_app.size() && is_word_sep(low_stem[low_app.size()]))
+        return 2;
+    if (low_app.rfind(low_stem, 0) == 0 && low_app.size() > low_stem.size() && is_word_sep(low_app[low_stem.size()]))
+        return 2;
+    if (low_stem.find(low_app) != std::wstring::npos || low_app.find(low_stem) != std::wstring::npos) return 1;
+    return 0;
+}
+
+bool is_secondary_exe(const std::wstring &low_stem) {
+    static const wchar_t *const kSecondary[] = {L"-agent", L"-container", L"pingsender", L"service",
+                                                L"proxy", L"reporter", L"broker"};
+    for (const wchar_t *tok : kSecondary)
+        if (low_stem.find(tok) != std::wstring::npos) return true;
+    return false;
+}
+
+void find_arm64_exes(const std::wstring &dir, const std::wstring &low_root, int depth, const std::wstring &low_app,
+                     std::vector<Candidate> &out) {
     if (depth > 5) return;
     WIN32_FIND_DATAW fd{};
     HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return;
+    const std::wstring parent = lower_copy(PathFindFileNameW(dir.c_str()));
+    const bool payload_dir = parent == L"core" || parent == L"app" || parent == L"bin" ||
+                             parent == L"program" || parent == L"release";
+    bool dir_has_dll = false;
+    std::vector<Candidate> here;
     do {
         if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;
         std::wstring full = dir + L"\\" + fd.cFileName;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            find_arm64_exes(full, depth + 1, low_app, out);
+            find_arm64_exes(full, low_root, depth + 1, low_app, out);
+            continue;
+        }
+        if (one_of(fd.cFileName, L".dll ")) {
+            dir_has_dll = true;
             continue;
         }
         if (!one_of(fd.cFileName, L".exe ")) continue;
@@ -591,17 +750,26 @@ void find_arm64_exes(const std::wstring &dir, int depth, const std::wstring &low
         if (machine != IMAGE_FILE_MACHINE_ARM64 && machine != IMAGE_FILE_MACHINE_AMD64) continue;
         std::wstring low_stem = lower_copy(stem_of(full));
         if (is_helper_exe(low_stem)) continue;
-        int score = machine == IMAGE_FILE_MACHINE_ARM64 ? 2000 : 0;  // prefer native ARM64 over x64
-        if (low_stem == low_app) score += 1000;
-        else if (!low_app.empty() && (low_stem.find(low_app) != std::wstring::npos || low_app.find(low_stem) != std::wstring::npos))
-            score += 400;
-        if (lower_copy(full).find(L"\\$pluginsdir\\") == std::wstring::npos) score += 100;
+        std::wstring rel = relative_lower(lower_copy(full), low_root);
+        const bool in_pluginsdir = rel.rfind(L"$pluginsdir\\", 0) == 0 || rel.find(L"\\$pluginsdir\\") != std::wstring::npos;
+        const int arch_tier = machine == IMAGE_FILE_MACHINE_ARM64 ? 2 : 1;
+        const int role_tier = is_secondary_exe(low_stem) ? 0 : 1;
+        const int name_tier = name_match_tier(low_stem, low_app);
+        int layout_tier = 0;
+        if (!in_pluginsdir) {
+            layout_tier += 2;
+            if (payload_dir) layout_tier += 1;
+        }
         const ULONGLONG bytes = (ULONGLONG(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
-        score += static_cast<int>(std::min<ULONGLONG>(bytes / (1024ull * 1024ull), 200));
-        score -= depth * 10;
-        out.push_back({full, machine, score});
+        here.push_back({std::move(full), machine, arch_tier, role_tier, name_tier, layout_tier, bytes, depth,
+                        std::move(rel)});
     } while (FindNextFileW(h, &fd));
     FindClose(h);
+    // Favor executables that sit beside runtime DLLs rather than isolated stub folders.
+    if (dir_has_dll) {
+        for (Candidate &c : here) c.layout_tier += 2;
+    }
+    for (Candidate &c : here) out.push_back(std::move(c));
 }
 
 struct PickerState {
@@ -716,6 +884,19 @@ int pick_candidate(const std::wstring &staging, const std::vector<Candidate> &fo
 int unpack(const wchar_t *installer) {
     if (!installer || !*installer) return 1;
     SetProcessDPIAware();
+    std::wstring app_name = clean_app_name(installer);
+    const std::wstring low_app = match_app_name(installer);
+    const std::wstring staging = env_path(L"%TEMP%") + L"\\PocketNT-Unpack\\" + app_name;
+    const std::wstring low_staging = lower_copy(staging);
+    remove_tree(staging);
+
+    // Some installers are 64-bit programs that unpack themselves to a folder of their own in the temporary one, and start
+    // a 32-bit setup.exe there: then the program is beside it already.
+    std::vector<Candidate> found;
+    const std::wstring own = dir_of(installer), low_own = lower_copy(own), low_temp = lower_copy(env_path(L"%TEMP%")) + L"\\";
+    if (low_own.rfind(low_temp, 0) == 0) find_arm64_exes(own, low_own, 0, low_app, found);
+    const bool unpacked_there = !found.empty();
+
     const auto find_7zip = [] { return installed(L"7z.exe", {L"%ProgramFiles%\\7-Zip"}); };
     std::wstring sevenz = find_7zip();
     if (sevenz.empty()) {
@@ -732,85 +913,77 @@ int unpack(const wchar_t *installer) {
         }
         sevenz = find_7zip();
     }
-    if (sevenz.empty()) return stop(installer, in_language(kNoZip));
-    const std::wstring app_name = clean_app_name(installer);
-    const std::wstring low_app = lower_copy(app_name);
-    const std::wstring staging = env_path(L"%TEMP%") + L"\\PocketNT-Unpack\\" + app_name;
-    remove_tree(staging);
-
-    ULONGLONG budget = kMaxExtractBytes;
-    size_t entries_left = kMaxArchiveEntries;
-    ULONGLONG used = 0;
-    size_t used_entries = 0;
-    std::wstring reason;
-    // Lock the outer installer against concurrent writes/deletes between inspection and extraction (TOCTOU).
-    HANDLE lock = lock_archive_read(installer);
-    if (lock == INVALID_HANDLE_VALUE) {
-        return stop(installer, in_language(kNotRead));
-    }
-    const bool outer_safe = check_archive_safe(sevenz, installer, staging, budget, entries_left, used, used_entries, reason);
-    if (!outer_safe) {
-        CloseHandle(lock);
-        return stop(installer, reason.c_str());
-    }
-    const bool outer_ok = run_7z_extract(sevenz, installer, staging);
-    CloseHandle(lock);
-    if (!outer_ok) {
-        remove_tree(staging);
-        return stop(installer, in_language(kNotUnpacked));
-    }
-    budget -= used;
-    entries_left -= used_entries;
-
-    // Recursively extract embedded archives (e.g. $PLUGINSDIR\app-arm64.7z), prioritizing arm64 names.
-    std::vector<std::wstring> seen;
-    int unpacked = 0;
-    for (int pass = 0; pass < 3 && unpacked < 16; ++pass) {
-        std::vector<std::wstring> archives;
-        find_archives(staging, 0, archives);
-        std::sort(archives.begin(), archives.end(), [](const std::wstring &a, const std::wstring &b) {
-            auto rank = [](const std::wstring &p) {
-                std::wstring l = lower_copy(p);
-                return (l.find(L"arm64") != std::wstring::npos || l.find(L"aarch64") != std::wstring::npos) ? 0 : 1;
-            };
-            return rank(a) < rank(b);
-        });
-        bool progressed = false;
-        for (const std::wstring &arch : archives) {
-            if (unpacked >= 16) break;
-            std::wstring key = lower_copy(arch);
-            if (std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
-            seen.push_back(key);
-            std::wstring dest = dir_of(arch) + L"\\" + stem_of(arch) + L"_unpacked";
-            HANDLE inner_lock = lock_archive_read(arch);
-            if (inner_lock == INVALID_HANDLE_VALUE) continue;
-            ULONGLONG inner_bytes = 0;
-            size_t inner_entries = 0;
-            std::wstring inner_reason;
-            bool ok = check_archive_safe(sevenz, arch, dest, budget, entries_left, inner_bytes, inner_entries, inner_reason) &&
-                      run_7z_extract(sevenz, arch, dest);
-            CloseHandle(inner_lock);
-            if (ok) {
-                budget -= inner_bytes;
-                entries_left -= inner_entries;
-                ++unpacked;
-                progressed = true;
-            }
+    if (!unpacked_there) {
+        if (sevenz.empty()) return stop(installer, in_language(kNoZip));
+        ULONGLONG budget = kMaxExtractBytes;
+        size_t entries_left = kMaxArchiveEntries;
+        ULONGLONG used = 0;
+        size_t used_entries = 0;
+        std::wstring reason;
+        // Lock the outer installer against concurrent writes/deletes between inspection and extraction (TOCTOU).
+        HANDLE lock = lock_archive_read(installer);
+        if (lock == INVALID_HANDLE_VALUE) {
+            return stop(installer, in_language(kNotRead));
         }
-        if (!progressed) break;
-    }
+        const bool outer_safe = check_archive_safe(sevenz, installer, staging, budget, entries_left, used, used_entries, reason);
+        if (!outer_safe) {
+            CloseHandle(lock);
+            return stop(installer, reason.c_str());
+        }
+        const bool outer_ok = run_7z_extract(sevenz, installer, staging);
+        CloseHandle(lock);
+        if (!outer_ok) {
+            remove_tree(staging);
+            return stop(installer, in_language(kNotUnpacked));
+        }
+        budget -= used;
+        entries_left -= used_entries;
 
-    std::vector<Candidate> found;
-    find_arm64_exes(staging, 0, low_app, found);
-    if (found.empty()) {
-        remove_tree(staging);
-        return stop(installer, in_language(kNothing));
+        // Recursively extract embedded archives (e.g. $PLUGINSDIR\app-arm64.7z), prioritizing arm64 names.
+        std::vector<std::wstring> seen;
+        int unpacked = 0;
+        for (int pass = 0; pass < 3 && unpacked < 16; ++pass) {
+            std::vector<ArchiveEntry> archives;
+            find_archives(staging, low_staging, 0, archives);
+            std::sort(archives.begin(), archives.end(), archive_better);
+            bool progressed = false;
+            for (const ArchiveEntry &entry : archives) {
+                if (unpacked >= 16) break;
+                if (std::find(seen.begin(), seen.end(), entry.sort_key) != seen.end()) continue;
+                seen.push_back(entry.sort_key);
+                std::wstring dest = dir_of(entry.path) + L"\\" + stem_of(entry.path) + L"_unpacked";
+                HANDLE inner_lock = lock_archive_read(entry.path);
+                if (inner_lock == INVALID_HANDLE_VALUE) continue;
+                ULONGLONG inner_bytes = 0;
+                size_t inner_entries = 0;
+                std::wstring inner_reason;
+                bool ok = check_archive_safe(sevenz, entry.path, dest, budget, entries_left, inner_bytes, inner_entries, inner_reason) &&
+                          run_7z_extract(sevenz, entry.path, dest);
+                CloseHandle(inner_lock);
+                if (ok) {
+                    budget -= inner_bytes;
+                    entries_left -= inner_entries;
+                    ++unpacked;
+                    progressed = true;
+                }
+            }
+            if (!progressed) break;
+        }
+
+        find_arm64_exes(staging, low_staging, 0, low_app, found);
+        if (found.empty()) {
+            remove_tree(staging);
+            return stop(installer, in_language(kNothing));
+        }
     }
-    std::sort(found.begin(), found.end(), [](const Candidate &a, const Candidate &b) { return a.score > b.score; });
+    std::sort(found.begin(), found.end(), candidate_better);
+    // Services and crash reporters are not what anybody looks for, unless there is nothing else.
+    if (found.front().role_tier)
+        found.erase(std::remove_if(found.begin(), found.end(), [](const Candidate &c) { return !c.role_tier; }), found.end());
 
     int chosen = 0;
     if (found.size() > 1) {
-        chosen = pick_candidate(staging, found);
+        chosen = pick_candidate(unpacked_there ? own : staging, found);
         if (chosen < 0 || static_cast<size_t>(chosen) >= found.size()) {
             remove_tree(staging);
             return 0;
@@ -820,6 +993,7 @@ int unpack(const wchar_t *installer) {
     const std::wstring best = found[static_cast<size_t>(chosen)].path;
     const std::wstring exe_name = PathFindFileNameW(best.c_str());
     const std::wstring app_src_dir = dir_of(best);
+    if (is_helper_exe(lower_copy(app_name))) app_name = stem_of(best);  // "setup" says nothing
     const std::wstring programs_root = env_path(L"%LocalAppData%") + L"\\Programs";
     std::wstring install_dir = programs_root + L"\\" + app_name;
     // Never delete an existing %LocalAppData%\Programs\<name> folder — pick a free sibling name instead.
@@ -834,7 +1008,7 @@ int unpack(const wchar_t *installer) {
     }
     const std::wstring install_tmp = install_dir + L".installing";
     remove_tree(install_tmp);
-    const bool from_root = lower_copy(app_src_dir) == lower_copy(staging);
+    const bool from_root = lower_copy(app_src_dir) == (unpacked_there ? low_own : low_staging);
     // Stage the entire app directory (DLLs, resources, locales, runtimes) into a sibling temp folder first;
     // on failure, remove the partial copy so no broken installation is left behind.
     if (!copy_tree(app_src_dir, install_tmp, from_root)) {
@@ -855,7 +1029,11 @@ int unpack(const wchar_t *installer) {
     if (target_exe != best) {
         const std::wstring start_dir = env_path(L"%AppData%") + L"\\Microsoft\\Windows\\Start Menu\\Programs";
         SHCreateDirectoryExW(nullptr, start_dir.c_str(), nullptr);
-        std::wstring lnk = start_dir + L"\\" + stem_of(target_exe) + L".lnk";
+        // Many browsers are a chrome.exe, so the name is what the program calls itself, where that can be one of a file.
+        std::wstring name = programs::description(target_exe);
+        while (!name.empty() && (name.back() == L' ' || name.back() == L'.')) name.pop_back();
+        if (name.empty() || name.size() > 60 || name.find_first_of(L"\\/:*?\"<>|\t\r\n") != std::wstring::npos) name = stem_of(target_exe);
+        std::wstring lnk = start_dir + L"\\" + name + L".lnk";
         IShellLinkW *sl = nullptr;
         if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&sl)))) {
             sl->SetPath(target_exe.c_str());

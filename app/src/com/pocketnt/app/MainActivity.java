@@ -201,6 +201,8 @@ public final class MainActivity extends PanelActivity {
         addAwakeButton();
         barButton(R.string.bar_display, this::showDisplaySettings);
         barButton(R.string.bar_mouse, this::toggleMouseMode);
+        addDockButton();
+        addCaptureButton();
         barButton(R.string.bar_own_window, this::popOut);
         barButton(R.string.bar_shortcut, () -> {
             Session.Window w = session.frontWindow();
@@ -352,6 +354,7 @@ public final class MainActivity extends PanelActivity {
         Gpu.pretend = intent.getStringExtra("gpu");
         Updates.pretendCurrent = intent.getStringExtra("version");
         Updates.pretendLatest = intent.getStringExtra("latest");
+        Updates.pretendApk = intent.getStringExtra("apk");
     }
 
     private void receive(Intent intent) {
@@ -567,6 +570,16 @@ public final class MainActivity extends PanelActivity {
         tlp.topMargin = dp(12);
         root.addView(turnBox, tlp);
 
+        CheckBox clearBox = new CheckBox(dlgCtx);
+        clearBox.setText(R.string.display_clear);
+        clearBox.setChecked(staysClear());
+        root.addView(clearBox, tlp);
+
+        TextView gpu = new TextView(dlgCtx);
+        gpu.setText(Gpu.unfit() ? getString(R.string.display_no_gpu) : getString(R.string.display_gpu, Gpu.name()));
+        gpu.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        root.addView(gpu, blp);
+
         refresh.run();
 
         builder
@@ -578,9 +591,11 @@ public final class MainActivity extends PanelActivity {
                             .putInt(PREF_DISPLAY_SCALE, chosen[0])
                             .putBoolean(PREF_SMOOTH_ZOOM, smooth)
                             .putBoolean("turns", turnBox.isChecked())
+                            .putBoolean("stay clear", clearBox.isChecked())
                             .apply();
                     if (panel != null) panel.setSmoothWhenZoomed(smooth);
                     turn();
+                    if (panel != null) keepClear(panel.getRootWindowInsets());
                     boolean scaleChanged = configuredDpi() != session.dpi() || (chosen[0] > 0) != sessionUsedCustomScale();
                     if (session.running() && scaleChanged) {
                         new AlertDialog.Builder(this)

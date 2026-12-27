@@ -211,6 +211,9 @@ static NTSTATUS open_file(Call& c, u64 handle_out, u32 access, u64 attrs, u64 io
                 return s;
             }
         }
+        // The network's file system, which the Workstation service sets up. Programs ask that service for the names of the
+        // computer and its domain; shares of other computers there are none.
+        else if (d == u"LANMANREDIRECTOR") f = make_fd_file(-1, false, Device::Redirector);
         else if (d == u"MOUNTPOINTMANAGER") f = make_fd_file(-1, false, Device::Mount);
         else if (d == u"PNTSOUND") sound_open(*(f = make_fd_file(-1, false, Device::Sound)));
         else if (d == u"PNTANDROID") f = make_fd_file(-1, false, Device::Android);
@@ -1199,6 +1202,12 @@ NTSYS(NtFsControlFile) {
             return st::SUCCESS;
         }
         }
+    }
+    if (f->dev == Device::Redirector) {
+        PN_TRACE("    redirector: 0x%x, %u bytes in, %u out", c.arg32(5), c.arg32(7), c.arg32(9));
+        if (c.arg(8) && c.arg32(9)) std::memset(gp<void>(c.arg(8)), 0, c.arg32(9));
+        complete_io(c, c.arg(1), c.arg(4), st::SUCCESS, 0);
+        return st::SUCCESS;
     }
     PN_INFO("[file] NtFsControlFile code 0x%x not supported", c.arg32(5));
     return st::INVALID_DEVICE_REQUEST;

@@ -1,6 +1,7 @@
 package com.pocketnt.app;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -14,6 +15,8 @@ import android.view.ViewConfiguration;
  * The dock of the virtual mouse: the left and the right button, with the wheel between them.
  * Pressing a button presses it at the pointer; sliding while it is held drags, as a mouse does.
  * Dragging the wheel scrolls, and holding it there goes on scrolling; a tap is the middle button.
+ * The grip beside them moves the dock, and a tap on it folds the dock to a small button, since the gestures on the
+ * desktop do without it (PanelView). A tap on that one brings it back.
  */
 final class MouseDock extends View {
     private final PanelView panel;
@@ -23,7 +26,7 @@ final class MouseDock extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF bg = new RectF(), leftRect = new RectF(), rightRect = new RectF(), wheelRect = new RectF();
+    private final RectF bg = new RectF(), leftRect = new RectF(), rightRect = new RectF(), wheelRect = new RectF(), gripRect = new RectF();
     private final Path clip = new Path();
 
     private int activeId = -1;
@@ -31,6 +34,11 @@ final class MouseDock extends View {
     private int held;                      // buttons shown held: 1 left, 2 right
     private boolean dragging;
     private float downX, downY, lastX, lastY;
+
+    private final SharedPreferences prefs;
+    private boolean folded, onGrip, moving;
+    private float placeX, placeY;          // where in the room it has, 0 to 1
+    private float gripX, gripY;            // on the screen, when the finger was last seen
 
     private boolean onWheel;
     private boolean wheelScrolling;
@@ -48,40 +56,111 @@ final class MouseDock extends View {
         fill.setStyle(Paint.Style.FILL);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeJoin(Paint.Join.ROUND);
+        line.setStrokeCap(Paint.Cap.ROUND);
         text.setTextAlign(Paint.Align.CENTER);
         text.setTextSize(13 * ctx.getResources().getDisplayMetrics().scaledDensity);
         setFocusable(false);
         setFocusableInTouchMode(false);
         setContentDescription(ctx.getString(R.string.mouse_dock));
+        prefs = ctx.getSharedPreferences("app", Context.MODE_PRIVATE);
+        folded = prefs.getBoolean("dock folded", false);
+        placeX = prefs.getFloat("dock x", 0.5f);
+        placeY = prefs.getFloat("dock y", 0.9f);
+        addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
     }
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        setMeasuredDimension(resolveSize(Math.round(dp(196)), widthSpec), resolveSize(Math.round(dp(84)), heightSpec));
+        setMeasuredDimension(resolveSize(Math.round(dp(folded ? 44 : 204)), widthSpec), resolveSize(Math.round(dp(folded ? 44 : 60)), heightSpec));
+    }
+
+    /** Where the user has put it, also after the phone was turned. */
+    void place() {
+        View in = (View) getParent();
+        if (in == null) return;
+        setTranslationX(placeX * Math.max(0, in.getWidth() - getWidth()) - getLeft());
+        setTranslationY(placeY * Math.max(0, in.getHeight() - getHeight()) - getTop());
+    }
+
+    private void moveBy(float dx, float dy) {
+        View in = (View) getParent();
+        if (in == null) return;
+        placeX = part(getX() + dx, in.getWidth() - getWidth());
+        placeY = part(getY() + dy, in.getHeight() - getHeight());
+        place();
+    }
+
+    private static float part(float at, float room) {
+        return room <= 0 ? 0 : Math.max(0, Math.min(1, at / room));
+    }
+
+    private void fold(boolean on) {
+        folded = on;
+        requestLayout();
+        invalidate();
+    }
+
+    private void keep() {
+        prefs.edit().putBoolean("dock folded", folded).putFloat("dock x", placeX).putFloat("dock y", placeY).apply();
     }
 
     private void layout() {
         bg.set(0, 0, getWidth(), getHeight());
-        float pad = dp(10), gap = dp(6), wheelW = dp(26), top = dp(12);
-        float side = Math.max(0, (getWidth() - 2 * pad - wheelW - 2 * gap) / 2);
+        if (folded) {
+            gripRect.set(bg);
+            leftRect.setEmpty();
+            wheelRect.setEmpty();
+            rightRect.setEmpty();
+            return;
+        }
+        float pad = dp(8), gap = dp(6), wheelW = dp(26), top = dp(8);
+        gripRect.set(0, 0, dp(40), getHeight());
+        float side = Math.max(0, (getWidth() - gripRect.right - pad - wheelW - 2 * gap) / 2);
         float bottom = getHeight() - top;
-        leftRect.set(pad, top, pad + side, bottom);
-        wheelRect.set(leftRect.right + gap, top + dp(6), leftRect.right + gap + wheelW, bottom - dp(6));
+        leftRect.set(gripRect.right, top, gripRect.right + side, bottom);
+        wheelRect.set(leftRect.right + gap, top, leftRect.right + gap + wheelW, bottom);
         rightRect.set(wheelRect.right + gap, top, wheelRect.right + gap + side, bottom);
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         layout();
-        float round = dp(26);
-        fill.setColor(0xD015161B);
+        float round = dp(22);
+        fill.setColor(0x9015161B);
         canvas.drawRoundRect(bg, round, round, fill);
         line.setColor(0x40FFFFFF);
         line.setStrokeWidth(dp(1));
         canvas.drawRoundRect(bg, round, round, line);
+        if (folded) {
+            drawMouse(canvas);
+            return;
+        }
+        drawGrip(canvas);
         drawButton(canvas, leftRect, leftLabel, (held & 1) != 0);
         drawButton(canvas, rightRect, rightLabel, (held & 2) != 0);
         drawWheel(canvas);
+    }
+
+    /** A round button with an arrow that folds the dock, and below it the dots of what can be dragged. */
+    private void drawGrip(Canvas canvas) {
+        float x = gripRect.centerX(), y = dp(23), arm = dp(4.5f);
+        fill.setColor(onGrip ? 0xFF60A5FA : 0xFFF4F4F5);
+        canvas.drawCircle(x, y, dp(13), fill);
+        line.setColor(0xFF15161B);
+        line.setStrokeWidth(dp(2.4f));
+        canvas.drawLine(x - arm, y - arm / 2, x, y + arm / 2, line);
+        canvas.drawLine(x, y + arm / 2, x + arm, y - arm / 2, line);
+        fill.setColor(0xFFF4F4F5);
+        for (int i = -1; i <= 1; i++) canvas.drawCircle(x + dp(7) * i, dp(47), dp(2), fill);
+    }
+
+    /** The folded dock: a small mouse. */
+    private void drawMouse(Canvas canvas) {
+        float x = getWidth() / 2f, y = getHeight() / 2f, w = dp(7), h = dp(11);
+        line.setColor(0xFFFFFFFF);
+        line.setStrokeWidth(dp(2));
+        canvas.drawRoundRect(x - w, y - h, x + w, y + h, w, w, line);
+        canvas.drawLine(x, y - dp(6), x, y - dp(2), line);
     }
 
     private void drawButton(Canvas canvas, RectF r, String label, boolean down) {
@@ -126,11 +205,26 @@ final class MouseDock extends View {
                 if (leftRect.contains(x, y)) pressButton(1, x, y);
                 else if (rightRect.contains(x, y)) pressButton(2, x, y);
                 else if (wheelRect.contains(x, y)) pressWheel(y);
-                else return false;
+                else if (gripRect.contains(x, y)) {
+                    onGrip = true;
+                    moving = false;
+                    gripX = e.getRawX();
+                    gripY = e.getRawY();
+                    invalidate();
+                } else return false;
                 activeId = e.getPointerId(0);
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
+                if (onGrip) {  // on the screen, as the dock itself moves
+                    float dx = e.getRawX() - gripX, dy = e.getRawY() - gripY;
+                    if (!moving && Math.hypot(dx, dy) < touchSlop) return true;
+                    moving = true;
+                    moveBy(dx, dy);
+                    gripX = e.getRawX();
+                    gripY = e.getRawY();
+                    return true;
+                }
                 int index = activeId >= 0 ? e.findPointerIndex(activeId) : -1;
                 if (index < 0) return true;
                 float x = e.getX(index), y = e.getY(index);
@@ -240,6 +334,11 @@ final class MouseDock extends View {
     }
 
     private void finish(boolean up) {
+        if (onGrip) {
+            onGrip = false;
+            if (up && !moving) fold(!folded);
+            keep();
+        }
         if (buttonBit != 0) {
             int bit = buttonBit;
             buttonBit = 0;

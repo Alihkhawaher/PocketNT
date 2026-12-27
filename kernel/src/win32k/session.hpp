@@ -148,6 +148,7 @@ u64 session_id();   // random, the same in all its processes
 // starts), which the host starts when a program first wants one. False: this process is one of them.
 bool want_services();
 void want_event_log();  // after want_services
+void want_workstation();
 // Waits until the desktop's visual style is loaded, which the host has UXInit.dll do when a program
 // first looks for it. Without a theme in the image it does nothing.
 void want_theme();

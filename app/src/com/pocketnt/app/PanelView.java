@@ -19,6 +19,7 @@ import android.view.PointerIcon;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
@@ -98,7 +99,9 @@ final class PanelView extends View {
 
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
-        keyboardHeight = insets.getInsets(WindowInsets.Type.ime()).bottom;
+        // From this view's own lower edge, which may not be the screen's.
+        int below = getLayoutParams() instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) getLayoutParams()).bottomMargin : 0;
+        keyboardHeight = Math.max(0, insets.getInsets(WindowInsets.Type.ime()).bottom - below);
         if (keyboardHeight > 0) keyboardHeight += onKeyboard.applyAsInt(keyboardHeight);
         else onKeyboard.applyAsInt(0);
         if (keyboardWanted && shownKeyboard && keyboardHeight == 0) keyboardWanted = byItself = false;  // swiped away
@@ -121,7 +124,7 @@ final class PanelView extends View {
             canvas.drawBitmap(b, null, dst, paint);
         }
         if (!composing.isEmpty()) drawComposing(canvas, scale);
-        if (mouseMode && !hardwarePointer) drawCursor(canvas);
+        if (ownPointer()) drawCursor(canvas);
     }
 
     /** Fits the frame into the view, with zoom and pan; the same rectangle maps touches to the desktop. */
@@ -510,13 +513,7 @@ final class PanelView extends View {
                 if (dist >= dp(48)) {
                     multiFired = true;
                     boolean horiz = Math.abs(dx) > Math.abs(dy);
-                    if (multiMax >= 4) {
-                        if (horiz) sendChord(VK_LWIN, 0, dx < 0 ? VK_LEFT : VK_RIGHT);
-                        else sendChord(VK_LWIN, 0, dy < 0 ? VK_UP : VK_DOWN);
-                    } else {
-                        if (horiz) sendChord(VK_MENU, dx < 0 ? VK_SHIFT : 0, VK_TAB);
-                        else sendChord(VK_LWIN, 0, dy < 0 ? VK_TAB : VK_D);
-                    }
+                    swipe(multiMax, horiz, horiz ? dx : dy);
                 }
                 return true;
             }
@@ -532,6 +529,17 @@ final class PanelView extends View {
                 return true;
             default:
                 return true;
+        }
+    }
+
+    /** Three or four fingers went this way, on the screen or on a trackpad. */
+    private void swipe(int fingers, boolean sidewards, float way) {
+        if (fingers >= 4) {
+            if (sidewards) sendChord(VK_LWIN, 0, way < 0 ? VK_LEFT : VK_RIGHT);
+            else sendChord(VK_LWIN, 0, way < 0 ? VK_UP : VK_DOWN);
+        } else {
+            if (sidewards) sendChord(VK_MENU, way < 0 ? VK_SHIFT : 0, VK_TAB);
+            else sendChord(VK_LWIN, 0, way < 0 ? VK_TAB : VK_D);
         }
     }
 
@@ -590,7 +598,6 @@ final class PanelView extends View {
         return true;
     }
 
-    /** A mouse: its buttons are the desktop's, and it is followed while none is down too. */
     // Two fingers on a trackpad come as a finger of a mouse that moves with no button down.
     private float padX, padY, padPinch, wheelUp, wheelRight;
 
@@ -628,6 +635,7 @@ final class PanelView extends View {
         link.key(0x11, false);
     }
 
+    /** A mouse: its buttons are the desktop's, and it is followed while none is down too. */
     private boolean onMouse(MotionEvent e) {
         if (link == null) return true;
         int action = e.getActionMasked();
@@ -650,12 +658,137 @@ final class PanelView extends View {
             return true;
         }
         if (onTrackpad(e)) return true;
+        link.pointer((int) toDesktopX(e.getX()), (int) toDesktopY(e.getY()), buttonsOf(e));
+        return true;
+    }
+
+    private static int buttonsOf(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) return 0;
         int pressed = e.getButtonState(), buttons = 0;
         if ((pressed & MotionEvent.BUTTON_PRIMARY) != 0) buttons |= 1;
         if ((pressed & MotionEvent.BUTTON_SECONDARY) != 0) buttons |= 2;
         if ((pressed & MotionEvent.BUTTON_TERTIARY) != 0) buttons |= 4;
-        if (action == MotionEvent.ACTION_CANCEL) buttons = 0;
-        link.pointer((int) toDesktopX(e.getX()), (int) toDesktopY(e.getY()), buttons);
+        return buttons;
+    }
+
+    // ---- A mouse or trackpad that is captured ----
+    //
+    // Android then keeps nothing for itself: no gestures of its own with three and four fingers, and no edge that the
+    // pointer stops at or opens something. A mouse says how far it went, a trackpad where its fingers are.
+
+    private int padMost;                    // fingers since the first came
+    private boolean padMoved, padSwiped;
+    private float padDownX, padDownY;
+    private long padDownTime;
+
+    @Override
+    public void onPointerCaptureChange(boolean captured) {
+        super.onPointerCaptureChange(captured);
+        padMost = 0;
+        if (captured) {
+            ensureCursor();
+        } else if (virtualButtons != 0) {
+            virtualButtons = 0;
+            sendCursor();
+        }
+        invalidate();
+    }
+
+    @Override
+    public boolean onCapturedPointerEvent(MotionEvent e) {
+        if (link == null || shown == null) return true;
+        ensureCursor();
+        if (e.isFromSource(InputDevice.SOURCE_TOUCHPAD)) return onCapturedTrackpad(e);
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_SCROLL) return onMouse(e);
+        float dx = 0, dy = 0;
+        if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_HOVER_MOVE) {
+            // A fast mouse has moved several times since the last event.
+            for (int i = 0; i < e.getHistorySize(); i++) {
+                dx += e.getHistoricalX(i);
+                dy += e.getHistoricalY(i);
+            }
+            dx += e.getX();
+            dy += e.getY();
+        }
+        moveCaptured(dx, dy, buttonsOf(e));
+        return true;
+    }
+
+    /** Moves the pointer by this much of the view. */
+    private void moveCaptured(float dx, float dy, int buttons) {
+        updateDst();
+        if (dst.width() == 0 || dst.height() == 0) return;
+        cursorX += dx * shown.getWidth() / dst.width();
+        cursorY += dy * shown.getHeight() / dst.height();
+        clampCursor();
+        keepCursorInView();
+        virtualButtons = buttons;
+        sendCursor();
+        invalidate();
+    }
+
+    private boolean onCapturedTrackpad(MotionEvent e) {
+        int action = e.getActionMasked(), fingers = e.getPointerCount(), buttons = buttonsOf(e);
+        // Once across the trackpad is a little more than once across the screen.
+        InputDevice.MotionRange across = e.getDevice() == null ? null : e.getDevice().getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_TOUCHPAD);
+        float scale = across == null || across.getRange() <= 0 ? 1 : getWidth() * 1.15f / across.getRange();
+        float x = averageAll(e, true) * scale, y = averageAll(e, false) * scale;
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+                padMost = 0;
+                padMoved = padSwiped = false;
+                padDownTime = SystemClock.uptimeMillis();
+                fling.forceFinished(true);
+                requestFocus();
+                touched.run();
+                // fall through
+            case MotionEvent.ACTION_POINTER_DOWN:
+                padMost = Math.max(padMost, fingers);
+                padDownX = x;
+                padDownY = y;
+                break;
+            case MotionEvent.ACTION_MOVE: {
+                float dx = x - padX, dy = y - padY;
+                if (Math.hypot(x - padDownX, y - padDownY) > dp(6)) padMoved = true;
+                if (buttons != 0 || padMost == 1) {
+                    if (padMoved) moveCaptured(dx, dy, buttons);
+                } else if (fingers == 2 && padMost == 2) {
+                    if (padMoved)
+                        for (int way = 0; way < 2; way++) {
+                            sideways = way == 1;
+                            scroll(dx, dy);
+                        }
+                } else if (fingers >= 3 && !padSwiped && Math.hypot(x - padDownX, y - padDownY) >= dp(48)) {
+                    padSwiped = true;
+                    boolean sidewards = Math.abs(x - padDownX) > Math.abs(y - padDownY);
+                    swipe(padMost, sidewards, sidewards ? x - padDownX : y - padDownY);
+                }
+                break;
+            }
+            case MotionEvent.ACTION_POINTER_UP: {
+                // Where the others are, so that the pointer does not jump.
+                float sumX = 0, sumY = 0;
+                for (int i = 0; i < fingers; i++) {
+                    if (i == e.getActionIndex()) continue;
+                    sumX += e.getX(i);
+                    sumY += e.getY(i);
+                }
+                x = sumX / (fingers - 1) * scale;
+                y = sumY / (fingers - 1) * scale;
+                break;
+            }
+            case MotionEvent.ACTION_UP:
+                if (virtualButtons == 0 && buttons == 0 && !padMoved && SystemClock.uptimeMillis() - padDownTime < 250) {
+                    if (padMost <= 2) virtualClick(padMost == 2 ? MB_RIGHT : MB_LEFT);
+                    else sendChord(VK_LWIN, 0, padMost == 3 ? VK_S : VK_N);
+                }
+                break;
+            default:
+        }
+        padX = x;
+        padY = y;
+        if (buttons != virtualButtons) moveCaptured(0, 0, buttons);
         return true;
     }
 
@@ -678,7 +811,7 @@ final class PanelView extends View {
     /** The desktop has no pointer of its own: Android's takes the shape Windows wants. */
     void setPointerShape(int shape) {
         cursorShape = shape;
-        if (mouseMode) invalidate();
+        if (ownPointer()) invalidate();
         switch (shape) {
             case 0: pointer = PointerIcon.TYPE_NULL; break;
             case 32513: pointer = PointerIcon.TYPE_TEXT; break;
@@ -764,11 +897,16 @@ final class PanelView extends View {
     /** The host says where the pointer is. While our own gesture drives it, its word is a little behind. */
     void setCursor(int x, int y, int buttons) {
         if (x != 0 || y != 0) cursorKnown = true;
-        if (mouseMode && (mouseTouching || mDoing != M_NONE || SystemClock.uptimeMillis() - lastLocalCursor < 120)) return;
+        if ((mouseMode || hasPointerCapture()) && (mouseTouching || mDoing != M_NONE || SystemClock.uptimeMillis() - lastLocalCursor < 120)) return;
         cursorX = x;
         cursorY = y;
         clampCursor();
-        if (mouseMode) invalidate();
+        if (ownPointer()) invalidate();
+    }
+
+    /** Whether the pointer is drawn here: Android shows none for a finger, nor for a mouse that is captured. */
+    private boolean ownPointer() {
+        return hasPointerCapture() || mouseMode && !hardwarePointer;
     }
 
     private void ensureCursor() {

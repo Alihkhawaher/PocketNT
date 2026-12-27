@@ -117,6 +117,27 @@ enum class Op : u32 {
     CreateImage = 17,
     DestroyImage = 18,
     Present = 19,
+    // Phase 2: SPIR-V shaders, command recording, synchronization, and Win32 swapchain presentation.
+    CreateShaderModule = 20,
+    DestroyShaderModule = 21,
+    CreateCommandPool = 22,
+    DestroyCommandPool = 23,
+    AllocateCommandBuffers = 24,
+    BeginCommandBuffer = 25,
+    EndCommandBuffer = 26,
+    QueueSubmit = 27,
+    CreateWin32Surface = 28,
+    DestroySurface = 29,
+    CreateSwapchain = 30,
+    DestroySwapchain = 31,
+    AcquireNextImage = 32,
+    QueuePresent = 33,
+    CreateSemaphore = 34,
+    DestroySemaphore = 35,
+    CreateFence = 36,
+    DestroyFence = 37,
+    WaitForFences = 38,
+    ResetFences = 39,
 };
 
 // Common header for every ring command; `size` includes this header and must be a multiple of 8.
@@ -182,6 +203,69 @@ struct PresentCmd : Command {
 };
 static_assert(sizeof(PresentCmd) == 48);
 
+// Phase 2 command structs (all 8-byte aligned).
+struct CreateShaderModuleCmd : Command {
+    u64 device;
+    u64 guest_handle;
+    u32 code_size;  // byte size of SPIR-V payload immediately following this struct
+    u32 reserved;
+};
+static_assert(sizeof(CreateShaderModuleCmd) == 32);
+
+struct CreateCommandPoolCmd : Command {
+    u64 device;
+    u64 guest_handle;
+    u32 queue_family_index;
+    u32 flags;
+};
+static_assert(sizeof(CreateCommandPoolCmd) == 32);
+
+struct QueueSubmitCmd : Command {
+    u64 device;
+    u64 queue;
+    u64 command_buffer;
+    u64 fence;
+    u32 serial;
+    u32 flags;
+};
+static_assert(sizeof(QueueSubmitCmd) == 48);
+
+struct CreateWin32SurfaceCmd : Command {
+    u64 instance;
+    u64 hwnd;
+    u64 guest_handle;
+};
+static_assert(sizeof(CreateWin32SurfaceCmd) == 32);
+
+struct CreateSwapchainCmd : Command {
+    u64 device;
+    u64 surface;
+    u64 guest_handle;
+    u32 width;
+    u32 height;
+    u32 format;
+    u32 image_count;
+    u32 present_mode;
+    u32 reserved;
+};
+static_assert(sizeof(CreateSwapchainCmd) == 56);
+
+struct QueuePresentCmd : Command {
+    u64 device;
+    u64 swapchain;
+    u32 image_index;
+    u32 serial;
+};
+static_assert(sizeof(QueuePresentCmd) == 32);
+
+struct SyncObjCmd : Command {
+    u64 device;
+    u64 guest_handle;
+    u32 flags;
+    u32 reserved;
+};
+static_assert(sizeof(SyncObjCmd) == 32);
+
 // Minimum valid byte size for each opcode; returns 0 for unknown opcodes.
 inline constexpr u32 min_command_size(Op op) {
     switch (op) {
@@ -200,11 +284,31 @@ inline constexpr u32 min_command_size(Op op) {
     case Op::DestroyDevice:
     case Op::FreeMemory:
     case Op::DestroyBuffer:
-    case Op::DestroyImage: return sizeof(HandleCmd);
+    case Op::DestroyImage:
+    case Op::DestroyShaderModule:
+    case Op::DestroyCommandPool:
+    case Op::AllocateCommandBuffers:
+    case Op::BeginCommandBuffer:
+    case Op::EndCommandBuffer:
+    case Op::DestroySurface:
+    case Op::DestroySwapchain:
+    case Op::AcquireNextImage:
+    case Op::DestroySemaphore:
+    case Op::DestroyFence:
+    case Op::WaitForFences:
+    case Op::ResetFences: return sizeof(HandleCmd);
     case Op::AllocateMemory: return sizeof(AllocateMemoryCmd);
     case Op::CreateBuffer: return sizeof(CreateBufferCmd);
     case Op::CreateImage: return sizeof(CreateImageCmd);
     case Op::Present: return sizeof(PresentCmd);
+    case Op::CreateShaderModule: return sizeof(CreateShaderModuleCmd);
+    case Op::CreateCommandPool: return sizeof(CreateCommandPoolCmd);
+    case Op::QueueSubmit: return sizeof(QueueSubmitCmd);
+    case Op::CreateWin32Surface: return sizeof(CreateWin32SurfaceCmd);
+    case Op::CreateSwapchain: return sizeof(CreateSwapchainCmd);
+    case Op::QueuePresent: return sizeof(QueuePresentCmd);
+    case Op::CreateSemaphore:
+    case Op::CreateFence: return sizeof(SyncObjCmd);
     }
     return 0;
 }

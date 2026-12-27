@@ -99,7 +99,7 @@
     <string name="bar_hint">Tap here for the menu: keyboard, programs and more</string>
     <string name="bar_awake">Keep the screen on</string>
     <string name="x86_title">A 32-bit program</string>
-    <string name="x86_about">%1$s is a 32-bit program (x86). PocketNT runs 64-bit programs: for ARM64, and for Intel and AMD (x64).\n\nMany 64-bit programs come in a 32-bit installer. Then take the program\'s ZIP, portable or MSI download, or unpack the installer with 7-Zip.</string>
+    <string name="x86_about">%1$s is a 32-bit program (x86). PocketNT runs 64-bit programs: for ARM64, and for Intel and AMD (x64).\n\nOften only the installer is 32-bit, and the program in it is not. PocketNT can take the program out and start it.</string>
     <string name="x86_unpack">Take out the program</string>
     <string name="awake_on">The screen stays on while PocketNT is open.</string>
     <string name="awake_off">The screen turns off as set in Android, but not while a program such as a video player needs it.</string>
@@ -112,9 +112,15 @@
     <string name="display_smooth_zoom">Smooth scaling when zoomed</string>
     <string name="display_smooth_zoom_about">1:1 view is always crisp. Turn off for sharp nearest-neighbor pixels even when zoomed in.</string>
     <string name="display_turn">Turn the desktop with the phone</string>
+    <string name="display_clear">Keep clear of the camera and the gesture bar</string>
+    <string name="display_gpu">Direct3D 11 is drawn by the phone\'s GPU: %1$s</string>
+    <string name="display_no_gpu">Direct3D is drawn by the processor, without the phone\'s GPU</string>
     <string name="display_apply">Apply</string>
     <string name="display_restart_about">The new display scale will take effect once Windows restarts.</string>
     <string name="bar_mouse">Mouse</string>
+    <string name="bar_capture">Mouse and trackpad for Windows only</string>
+    <string name="capture_on">Three and four fingers on the trackpad, and the edges of the screen, are for Windows now. Tap the screen, or the menu button of the taskbar, to get the pointer back.</string>
+    <string name="capture_off">The mouse is shared with Android again.</string>
     <string name="bar_own_window">Window of its own</string>
     <string name="bar_shortcut">Add to Home screen</string>
     <string name="bar_storage">Phone storage</string>
@@ -126,6 +132,7 @@
 
     <!-- The mouse dock -->
     <string name="mouse_dock">Mouse buttons</string>
+    <string name="mouse_dock_off">Tap: left button. Two fingers: right button. Press long: drag.</string>
     <string name="mouse_left">Left</string>
     <string name="mouse_right">Right</string>
 
@@ -187,7 +194,12 @@
     <string name="report_open">Open GitHub</string>
     <string name="report_copied">The report is copied. Paste it into the last field of the form.</string>
     <string name="update_title">PocketNT %1$s is out</string>
-    <string name="update_about">You have %1$s. Download the new version and open it to install it; Windows and your files stay.</string>
+    <string name="update_about">You have %1$s. Windows and your files stay.</string>
+    <string name="update_save">Installing ends Windows, so save your work there first.</string>
+    <string name="update_no_news">What is new could not be read. It is on the download page.</string>
+    <string name="update_now">Update</string>
+    <string name="update_loading">Downloading PocketNT %1$s</string>
+    <string name="update_failed">The update could not be downloaded</string>
     <string name="update_get">Download page</string>
     <string name="update_skip">Skip this version</string>
     <string name="update_looking">Looking for a new version…</string>

@@ -93,7 +93,7 @@
     <string name="awake_on">تبقى الشاشة مضاءة ما دام PocketNT مفتوحاً أمامك.</string>
     <string name="awake_off">تنطفئ الشاشة كما هو مضبوط في أندرويد، إلا إذا احتاجها برنامج مثل مشغّل الفيديو.</string>
     <string name="x86_title">برنامج 32 بت</string>
-    <string name="x86_about">البرنامج %1$s برنامج 32 بت (x86). يشغّل PocketNT برامج 64 بت: المخصصة لمعالجات Arm (ARM64)، والمخصصة لمعالجات Intel وAMD (x64).\n\nكثير من برامج 64 بت تأتي في مثبّت 32 بت. نزّل عندها نسخة ZIP أو النسخة المحمولة أو ملف MSI، أو فك ضغط المثبّت ببرنامج 7-Zip.</string>
+    <string name="x86_about">البرنامج %1$s برنامج 32 بت (x86). يشغّل PocketNT برامج 64 بت: المخصصة لمعالجات Arm (ARM64)، والمخصصة لمعالجات Intel وAMD (x64).\n\nغالبًا ما يكون المثبّت وحده 32 بت، أما البرنامج الذي بداخله فلا. يستطيع PocketNT استخراج البرنامج وتشغيله.</string>
     <string name="bar_display">العرض</string>
     <string name="display_auto">تلقائي</string>
     <string name="display_presets">قياسات جاهزة</string>
@@ -102,6 +102,9 @@
     <string name="display_smooth_zoom">تنعيم الصورة عند التكبير</string>
     <string name="display_smooth_zoom_about">العرض بالحجم الأصلي (1:1) واضح دائماً. أوقف هذا الخيار لتبقى حواف النقاط حادة حتى عند التكبير.</string>
     <string name="display_turn">تدوير سطح المكتب مع الهاتف</string>
+    <string name="display_clear">ترك مكان الكاميرا وشريط الإيماءات فارغًا</string>
+    <string name="display_gpu">يرسم معالج رسومات الهاتف Direct3D 11:‏ %1$s</string>
+    <string name="display_no_gpu">يرسم المعالج المركزي Direct3D من دون معالج رسومات الهاتف</string>
     <string name="display_apply">تطبيق</string>
     <string name="display_restart_about">يسري الحجم الجديد بعد إعادة تشغيل ويندوز.</string>
     <string name="bar_keyboard">لوحة المفاتيح</string>
@@ -167,7 +170,12 @@
     <string name="report_share">مشاركة</string>
     <string name="report_copied">نُسخ التقرير. الصقه في الحقل الأخير من النموذج.</string>
     <string name="update_title">صدر PocketNT %1$s</string>
-    <string name="update_about">لديك %1$s. نزّل الإصدار الجديد وافتحه لتثبيته؛ يبقى ويندوز وملفاتك.</string>
+    <string name="update_about">لديك %1$s. يبقى ويندوز وملفاتك كما هي.</string>
+    <string name="update_save">يؤدي التثبيت إلى إغلاق ويندوز، فاحفظ عملك فيه أولًا.</string>
+    <string name="update_no_news">تعذّرت قراءة الجديد. تجده في صفحة التنزيل.</string>
+    <string name="update_now">تحديث</string>
+    <string name="update_loading">جارٍ تنزيل PocketNT %1$s</string>
+    <string name="update_failed">تعذّر تنزيل التحديث</string>
     <string name="update_get">صفحة التنزيل</string>
     <string name="update_skip">تخطي هذا الإصدار</string>
     <string name="update_looking">جارٍ البحث عن إصدار جديد…</string>
@@ -216,9 +224,13 @@
     <string name="gpu_off">الصور غير صحيحة؟ ارسم بدون معالج الرسوميات</string>
     <string name="gpu_next_start">يسري من التشغيل القادم لويندوز</string>
     <string name="bar_mouse">الفأرة</string>
+    <string name="bar_capture">الفأرة ولوحة اللمس لنظام Windows فقط</string>
+    <string name="capture_on">إيماءات الأصابع الثلاثة والأربعة على لوحة اللمس وحواف الشاشة أصبحت لنظام Windows. المس الشاشة أو زر القائمة في شريط المهام لاستعادة المؤشر.</string>
+    <string name="capture_off">عادت الفأرة مشتركة مع Android.</string>
     <string name="mouse_left">يسار</string>
     <string name="mouse_right">يمين</string>
     <string name="mouse_dock">أزرار الفأرة</string>
+    <string name="mouse_dock_off">لمسة: الزر الأيسر. إصبعان: الأيمن. ضغط مطوّل: سحب.</string>
     <string name="x86_unpack">استخراج البرنامج</string>
     <string name="no_window_yet">لم يفتح %1$s نافذة بعد.</string>
     <string name="apps_title">ابدأ</string>

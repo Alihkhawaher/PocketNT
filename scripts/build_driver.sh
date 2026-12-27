@@ -19,4 +19,10 @@ zig c++ -target $cpu-windows-gnu -std=c++20 -O2 -s -fno-exceptions -fno-rtti -fm
     -o build/guest/pntaudio$to.dll driver/audio/*.cpp driver/audio/pntaudio.def -lole32 -luser32
 rm -f build/guest/pntaudio$to.lib build/guest/pntaudio$to.pdb
 echo "[driver] build/guest/pntaudio$to.dll"
+# pntvk.dll, the Vulkan ICD forwarding Phase 1 discovery to Android's pntvk daemon.
+zig c++ -target $cpu-windows-gnu -std=c++20 -O2 -s -fno-exceptions -fno-rtti -shared \
+    -Wall -Wno-unused-parameter -Wno-missing-field-initializers -Wno-cast-function-type \
+    -o build/guest/pntvk$to.dll driver/vulkan/icd_dll.cpp driver/vulkan/icd_client.cpp driver/vulkan/pntvk.def -lgdi32 -lkernel32
+rm -f build/guest/pntvk$to.lib build/guest/pntvk$to.pdb
+echo "[driver] build/guest/pntvk$to.dll"
 done

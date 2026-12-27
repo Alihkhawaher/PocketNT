@@ -58,7 +58,7 @@ in English and in Simplified Chinese. We have no other phones to try it on, so t
 
 PocketNT runs 64-bit programs: ARM64 ones, and since 0.2.0 also x64 ones, which is new and less tested. Where a program has an
 ARM64 version, take that: it starts faster. 32-bit programs (x86) do not run, and that includes the installers of many 64-bit
-programs. [Programs that work](docs/programs.md) says what to get instead.
+programs: *Take out the program* gets the program out of many of them. [Programs that work](docs/programs.md) says more.
 
 Not supported yet: Store and other packaged apps (the Windows 11 Start menu, taskbar and Settings are
 such apps), printing, AAC sound, and Windows' own firewall and task scheduler. The

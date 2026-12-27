@@ -37,7 +37,9 @@ The **keyboard** appears when you tap where text goes, in Edge too, with a row f
 | tap with two fingers | the right button |
 | three fingers move | panning the view, when zoomed in |
 
-A dock at the bottom holds the left and right buttons and the wheel: hold a button and slide to drag, drag the wheel to
+A small dock holds the left and right buttons and the wheel. The round button with the arrow folds it to one small button;
+a tap on that brings it back. Drag either of them to move the dock. *Mouse buttons* in the menu, there
+while the mouse is on, hides the dock altogether and shows it again. Hold a button and slide to drag, drag the wheel to
 scroll or hold it to scroll further, and tap the wheel for the middle button. It hides while the keyboard is up. An
 outside mouse or pen hides the drawn pointer and points for itself. *Mouse* again goes back to touching the desktop
 directly; the choice is remembered. While the mouse is on, the three- and four-finger gestures above do not apply.
@@ -46,6 +48,17 @@ directly; the choice is remembered. While the mouse is on, the three- and four-f
 
 What you connect to the phone works in Windows. On a trackpad two fingers scroll, and moving them apart or together zooms, where the program can
 do that. Android keeps some shortcuts for itself; from Android 17 on, Win and Alt+Tab come to Windows. A keyboard types with the layout chosen in Android.
+
+*Mouse and trackpad for Windows only* is in the menu while one is connected. Android then keeps no gestures and no edges of the screen for
+itself, and the pointer is the one of the virtual mouse. Choose it again to go back.
+
+## Display
+
+*Display* in the menu has the size of texts and windows, and:
+
+- *Turn the desktop with the phone*, for an upright desktop;
+- *Keep clear of the camera and the gesture bar*, where they cover a part of the desktop;
+- a line that says which GPU draws Windows. Task Manager does not list it.
 
 ## The menu
 

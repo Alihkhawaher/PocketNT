@@ -44,7 +44,7 @@ adb shell "TZ=UTC touch -t 202601150000 $PNT_DIR/rootfs/t/_helper.cmd"
 # Programs in tests/guest/src are built with zig, which has the Windows headers and libraries.
 if command -v zig >/dev/null; then
     [ "${NO_BUILD:-0}" = 1 ] || ./scripts/build_driver.sh >/dev/null
-    [ -f build/guest/pntd3d.dll ] && adb push -q build/guest/pnt{d3d,audio}{,64}.dll "$PNT_DIR/rootfs/Windows/System32/"
+    [ -f build/guest/pntd3d.dll ] && adb push -q build/guest/pnt{d3d,audio,vk}{,64}.dll "$PNT_DIR/rootfs/Windows/System32/"
     cpu=aarch64 dir=build/guest
     [ -n "${X64:-}" ] && cpu=x86_64 dir=build/guest/x64
     guest() {  # name, libraries
@@ -76,6 +76,8 @@ if command -v zig >/dev/null; then
     guest answers -lws2_32 -luser32 -lgdi32 -lpdh -lntdll
     guest clients -lole32 -luser32 -luuid
     guest direct3d -ld3d12 -ld3d9 -ldxgi -ld3dcompiler_47 -luser32 -lgdi32
+    guest vk_smoke
+    guest workgroup -lnetapi32
     guest clock -lapi-ms-win-core-realtime-l1-1-1
     guest display -ldxgi -luser32
     guest video -ld3d11 -ld3dcompiler_47 -ldxguid -luuid

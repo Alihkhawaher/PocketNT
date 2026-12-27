@@ -63,8 +63,7 @@ static bool leads_somewhere(const std::wstring &path, std::wstring &target, std:
     return ok;
 }
 
-// What the version information of a program calls it.
-static std::wstring description(const std::wstring &path) {
+std::wstring description(const std::wstring &path) {
     DWORD none, size = GetFileVersionInfoSizeW(path.c_str(), &none);
     std::vector<BYTE> data(size);
     if (!size || !GetFileVersionInfoW(path.c_str(), 0, size, data.data())) return {};

@@ -5,8 +5,8 @@ The aim: run real Windows software on Android, more of it with each version, and
 Two decisions stand:
 
 - **64-bit only, and no translator of our own.** ARM64 programs run natively. x64 programs run with Prism, the translator that
-  Windows 11 for Arm brings, since so many asked for them. 32-bit programs (x86) are not planned: they need Windows' 32-bit DLLs and
-  another layer in the kernel, and most of what is new is 64-bit.
+  Windows 11 for Arm brings, since so many asked for them. 32-bit programs (x86) are not supported: they need Windows' 32-bit DLLs
+  and another layer in the kernel. A trial after 0.2.5 is to show whether they can be ([#177](https://github.com/everettjf/PocketNT/issues/177)).
 - **English first.** PocketNT, its documentation and its tests are to work with an English Windows before any other.
   Chinese stays supported, and other languages follow.
 
@@ -108,28 +108,49 @@ The GPU of more phones.
   installers, an upright desktop, Arabic, Spanish, and less memory.
 - Hardware keyboards and trackpads, icons that stay where they are put, and PDF files in Edge.
 
+## 0.2.2 (done)
+
+- Updates in the app: what is new is shown, and one button downloads the new version and opens Android's installer.
+- Programs are taken out of more installers, such as Firefox's and Helium's.
+- The buttons of the virtual mouse fold and move; a mouse or trackpad can be kept for Windows only; the desktop can keep clear of the camera.
+- The app says which GPU draws. System Properties opens.
+
 ## 0.2.x: steady and easy to use
 
 Small versions, each released when it is finished and tested. What users report can change the order.
 
-### 0.2.2: Phones
+### 0.2.3: Faster on older phones, and steady
 
-- Phones on which PocketNT does not start or draw as it should: the memory of the Adreno 619
-  ([#108](https://github.com/everettjf/PocketNT/issues/108)), black borders around windows
-  ([#43](https://github.com/everettjf/PocketNT/issues/43)), Huawei's tablets ([#111](https://github.com/everettjf/PocketNT/issues/111)).
+- **Faster on processors without ARMv8.1's atomic instructions**, such as the Snapdragon 680 and 685: they are replaced, not trapped each time
+  ([#154](https://github.com/everettjf/PocketNT/issues/154)).
+- **Edge**: white pages with the GPU ([#148](https://github.com/everettjf/PocketNT/issues/148), [#182](https://github.com/everettjf/PocketNT/issues/182)), and its end right after the start on some phones
+  ([#184](https://github.com/everettjf/PocketNT/issues/184)).
+- Icons in Start with black where they should be transparent, seen on a Samsung Tab A9.
+- MSI installers that say the directory "must be on a local hard drive" ([#189](https://github.com/everettjf/PocketNT/issues/189)).
+- **Phones that do not start or draw as they should**: black borders around
+  windows ([#43](https://github.com/everettjf/PocketNT/issues/43)), the memory of the Adreno 619 ([#108](https://github.com/everettjf/PocketNT/issues/108)), Huawei's tablets
+  ([#111](https://github.com/everettjf/PocketNT/issues/111), [#146](https://github.com/everettjf/PocketNT/issues/146)). Each needs its users' help, so what is not finished does not hold up the release.
 
-### 0.2.3: More languages
+### 0.2.4: More languages
 
-- The app in more languages ([#130](https://github.com/everettjf/PocketNT/issues/130)): Japanese, German, Traditional Chinese,
-  Korean, French, Portuguese, Russian and others. Arabic and Spanish came with 0.2.1.
-- Windows in the first of these, each after a pass of all tests: fonts, keyboards and the names of folders differ.
+- The app in more languages ([#130](https://github.com/everettjf/PocketNT/issues/130)): Japanese and German first, then Portuguese,
+  Traditional Chinese, Korean, French, Russian, Turkish and others. Arabic and Spanish came with 0.2.1.
+- Windows in Japanese and German, each after a pass of all tests: fonts, keyboards and the names of folders differ.
 
-### After that: Windows' own tools, and shorter starts
+### 0.2.5: Programs and Windows' own tools
 
-- Task Manager: the use of the processor, which it shows as 0 %, and the GPU ([#13](https://github.com/everettjf/PocketNT/issues/13),
-  [#75](https://github.com/everettjf/PocketNT/issues/75)).
-- Resource Monitor ([#126](https://github.com/everettjf/PocketNT/issues/126)) needs the kernel's trace events, which PocketNT does not have yet.
+- Disc images (ISO) and USB drives for CD and DVD ([#124](https://github.com/everettjf/PocketNT/issues/124), [#125](https://github.com/everettjf/PocketNT/pull/125)).
+- Task Manager: the use of the processor, which it shows as 0 % ([#13](https://github.com/everettjf/PocketNT/issues/13)), and the GPU.
 - x64 programs start faster: Windows can keep translated code between runs (`XtaCache`). The service starts, but ends at once.
+- Steam's connection to its servers ([#141](https://github.com/everettjf/PocketNT/issues/141)).
+
+Without a version yet: Resource Monitor ([#126](https://github.com/everettjf/PocketNT/issues/126)) needs the kernel's trace events, which PocketNT does not have. PocketNT on
+Linux computers is asked for, too, and will be looked at after 0.3.
+
+### After 0.2.5: a trial with 32-bit programs
+
+Many programs, and more installers, are 32-bit. The trial is one simple 32-bit program that runs with Windows' own translator.
+What it takes, in work, storage and memory, then decides whether 32-bit programs are supported. It promises nothing.
 
 ## 0.3.0: Games
 
@@ -138,11 +159,12 @@ What people ask for is collected in [#132](https://github.com/everettjf/PocketNT
 1. A list of ten free games with Direct3D 11, for ARM64 and x64, each measured, so that progress can be seen.
 2. Input: raw mouse input, a pointer that stays inside the window, and game controllers.
 3. Full screen, even frame times, and the drivers for graphics and sound as ARM64EC code, so that x64 games do not translate them.
-4. OpenGL 3 and later, which games and emulators ask for; Windows brings only version 1.1.
-5. Vulkan for Windows programs, and with it a way to Direct3D 9 and 12 on the GPU.
+4. OpenGL 3 and later, which games and emulators ask for; Windows brings only version 1.1. A first step is in
+   [#185](https://github.com/everettjf/PocketNT/pull/185).
+5. Vulkan for Windows programs, of which the first pieces are there, and with it a way to Direct3D 9 and 12 on the GPU.
 
 **Done when** the ten games can be played on the Pixel, and users have confirmed some of them on Adreno and on Mali.
-Games that need an anti-cheat driver will not work, and 32-bit games are not planned.
+Games that need an anti-cheat driver will not work, and 32-bit games depend on the trial above.
 
 ## All along: more phones
 

@@ -5,7 +5,7 @@ a Pixel 10 Pro ([scripts/test_apps.sh](../scripts/test_apps.sh)): one with windo
 fault, one for the console has to do some work of its kind and print the right thing. That is a beginning, and no promise that
 everything in a program works. [Tell us](https://github.com/everettjf/PocketNT/issues/new/choose) of what you tried, whether it works or not.
 
-Last tested with PocketNT 0.2.1 and Windows 11 26H2. The website has [the same list to search](https://pocketnt.com/software), made from the tables below.
+Last tested with PocketNT 0.2.2 and Windows 11 26H2. The website has [the same list to search](https://pocketnt.com/software), made from the tables below.
 
 ## With one tap
 
@@ -88,7 +88,8 @@ More programs and games are next. [Tell us](https://github.com/everettjf/PocketN
 ### Installers
 
 PocketNT runs 64-bit programs. **The installer of a 64-bit program is often a 32-bit program (x86)**, which does not run; PocketNT says
-so. Then look for:
+so, and offers *Take out the program*: it unpacks the 64-bit program inside and puts it into Start. That is tested with Firefox, Helium and Notepad++.
+Where it finds none, look for:
 
 - an **MSI**, such as LibreOffice's, Neovim's and PuTTY's: open it as usual;
 - a **zip or 7z**, often called *portable*: unpack it into `C:\Program Files`, with the folder windows or 7-Zip.
@@ -98,8 +99,8 @@ so. Then look for:
 
 ### Firefox
 
-The download is an ARM64 program with an x86 installer inside. Open it with 7-Zip (*Open archive*), copy the folder `core` to
-`C:\Program Files`, and call it `Mozilla Firefox`.
+The download is an ARM64 program with an x86 installer inside. Open it, and choose *Take out the program* in the message
+that comes, then `firefox.exe`. By hand: open it with 7-Zip (*Open archive*), and copy the folder `core` to `C:\Program Files`.
 
 ### .NET
 

@@ -14,6 +14,7 @@ read -ra dirs <<<"${PNT_DIR:-/data/local/tmp/pnt}"
 kinds=(
     "own:"
     "xclipse:POCKETNT_GPU_MEMORY=plain POCKETNT_GPU_LACKS=rgtc,bptc,d24"
+    "adreno:POCKETNT_GPU_LACKS=align"
     "mali:POCKETNT_GPU_MEMORY=imported POCKETNT_GPU_LACKS=divisor,bc,rgtc,bptc"
     "mali-null:POCKETNT_GPU_MEMORY=imported POCKETNT_GPU_LACKS=null,divisor,bc,rgtc,bptc"
     "dmabuf:POCKETNT_GPU_MEMORY=dmabuf POCKETNT_GPU_LACKS=demote"

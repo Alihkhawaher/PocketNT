@@ -108,6 +108,8 @@ public final class ProgramActivity extends PanelActivity {
         barButton(R.string.bar_keyboard, () -> panel.toggleKeyboard());
         addAwakeButton();
         barButton(R.string.bar_mouse, this::toggleMouseMode);
+        addDockButton();
+        addCaptureButton();
         barButton(R.string.bar_shortcut, this::addShortcut);
         barButton(R.string.bar_desktop, this::toDesktop);
     }
@@ -147,16 +149,7 @@ public final class ProgramActivity extends PanelActivity {
         // The window has buttons in its corners. Beside it the screen stays black.
         int[] size = desktopSize();
         int side = size[0] > 0 ? edge() * panel.getWidth() / size[0] : 0;
-        FrameLayout.LayoutParams at = (FrameLayout.LayoutParams) panel.getLayoutParams();
-        if (Math.abs(at.leftMargin - side) > 4) {
-            at.leftMargin = at.rightMargin = side;
-            // Later: this can be within a layout, as when the phone is turned, which would forget it.
-            panel.post(() -> {
-                panel.setLayoutParams(at);
-                panel.post(this::onSize);
-            });
-            return;
-        }
+        if (placePanel(side)) return;
         if (size[0] > 0) view.size(size[0], size[1]);
     }
 

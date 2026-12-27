@@ -704,6 +704,7 @@ static const std::unordered_map<std::u16string, u32>& chosen_services() {
 static const std::map<std::u16string, std::u16string>& regrouped() {
     static const std::map<std::u16string, std::u16string> groups = {
         {u"EVENTSYSTEM", u"LocalService"}, {u"EVENTLOG", u"LocalService"}, {u"DHCP", u"LocalService"},
+        {u"LANMANWORKSTATION", u"LocalService"},
         {u"SSDPSRV", u"LocalService"}, {u"NETPROFM", u"LocalService"}, {u"WINHTTPAUTOPROXYSVC", u"LocalService"},
         {u"CRYPTSVC", u"LocalService"}, {u"ZTHELPER", u"LocalService"},
         {u"PROFSVC", u"netsvcs"}, {u"CAMSVC", u"netsvcs"},
@@ -757,7 +758,7 @@ static void fix_service(RegNode& n) {
     if (!start || start->data.size() < 4) return;
     // The kernel does the work of these drivers itself; the service manager cannot see them run.
     static const std::unordered_set<std::u16string> built_in = {u"NSI", u"AFD", u"TDX", u"TCPIP", u"NETBT", u"NETBIOS", u"BFE",
-                                                                u"MUP", u"RDBSS", u"NSIPROXY", u"NPFS", u"KSECDD", u"CNG", u"HTTP",
+                                                                u"MUP", u"RDBSS", u"MRXSMB20", u"BOWSER", u"NSIPROXY", u"NPFS", u"KSECDD", u"CNG", u"HTTP",
                                                                 u"SYSTEMEVENTSBROKER"};  // disabled below; the task scheduler does without
     for (auto& v : n.values) {
         if (upcase(v.name) != u"DEPENDONSERVICE") continue;

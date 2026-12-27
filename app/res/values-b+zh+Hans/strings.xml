@@ -87,7 +87,7 @@
     <string name="bar_hint">点这里打开菜单：键盘、程序等</string>
     <string name="bar_awake">保持屏幕常亮</string>
     <string name="x86_title">这是 32 位程序</string>
-    <string name="x86_about">%1$s 是 32 位（x86）程序。PocketNT 运行 64 位程序：ARM64 的，以及 Intel 和 AMD 的（x64）。\n\n很多 64 位程序的安装包本身是 32 位的。请改下 ZIP、便携版或 MSI，或者用 7-Zip 解开安装包。</string>
+    <string name="x86_about">%1$s 是 32 位（x86）程序。PocketNT 运行 64 位程序：ARM64 的，以及 Intel 和 AMD 的（x64）。\n\n很多时候只有安装包是 32 位的，里面的程序不是。PocketNT 可以把程序提取出来并启动。</string>
     <string name="x86_unpack">提取里面的程序</string>
     <string name="awake_on">PocketNT 打开时屏幕保持常亮。</string>
     <string name="awake_off">屏幕按 Android 的设置关闭；视频播放器等程序需要时仍保持常亮。</string>
@@ -100,9 +100,15 @@
     <string name="display_smooth_zoom">放大时平滑缩放</string>
     <string name="display_smooth_zoom_about">1:1 视图始终保持清晰。关闭后，放大时也使用锐利的邻近像素显示。</string>
     <string name="display_turn">桌面随手机旋转</string>
+    <string name="display_clear">避开摄像头和手势条</string>
+    <string name="display_gpu">Direct3D 11 由手机 GPU 绘制：%1$s</string>
+    <string name="display_no_gpu">Direct3D 由处理器绘制，没有用手机 GPU</string>
     <string name="display_apply">应用</string>
     <string name="display_restart_about">新的显示缩放将在重新启动 Windows 后生效。</string>
     <string name="bar_mouse">鼠标</string>
+    <string name="bar_capture">鼠标和触控板只给 Windows 用</string>
+    <string name="capture_on">现在触控板的三指、四指手势和屏幕边缘都归 Windows。点一下屏幕，或点任务栏上的菜单按钮，就能拿回指针。</string>
+    <string name="capture_off">鼠标重新和 Android 共用。</string>
     <string name="bar_own_window">独立窗口</string>
     <string name="bar_shortcut">添加到主屏幕</string>
     <string name="bar_storage">手机存储</string>
@@ -114,6 +120,7 @@
 
     <!-- The mouse dock -->
     <string name="mouse_dock">鼠标按键</string>
+    <string name="mouse_dock_off">点一下：左键。两指点一下：右键。长按：拖动。</string>
     <string name="mouse_left">左键</string>
     <string name="mouse_right">右键</string>
 
@@ -166,7 +173,12 @@
     <string name="report_open">打开 GitHub</string>
     <string name="report_copied">报告已复制，请粘贴到表单的最后一栏。</string>
     <string name="update_title">PocketNT %1$s 已发布</string>
-    <string name="update_about">您现在用的是 %1$s。下载新版本并打开即可安装，Windows 和您的文件都会保留。</string>
+    <string name="update_about">您现在用的是 %1$s。更新后 Windows 和您的文件都会保留。</string>
+    <string name="update_save">安装时 Windows 会关闭，请先保存其中的工作。</string>
+    <string name="update_no_news">暂时读取不到更新内容，可以在下载页查看。</string>
+    <string name="update_now">立即更新</string>
+    <string name="update_loading">正在下载 PocketNT %1$s</string>
+    <string name="update_failed">更新下载失败</string>
     <string name="update_get">前往下载</string>
     <string name="update_skip">跳过这个版本</string>
     <string name="update_looking">正在检查新版本…</string>

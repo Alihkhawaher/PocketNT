@@ -23,6 +23,9 @@ void start(const Program &p);
 // Writes them down for the app, which lists them in Android (WindowsApps.java).
 int list_for_android();
 
+// What the version information of a program calls it.
+std::wstring description(const std::wstring &path);
+
 // The paths of the pinned ones, in order; kept in the registry.
 std::vector<std::wstring> pins();
 void set_pins(const std::vector<std::wstring> &paths);

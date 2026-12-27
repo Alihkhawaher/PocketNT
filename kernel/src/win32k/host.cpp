@@ -799,6 +799,10 @@ i64 now_us() {
             display().event_log = 2;
             run_program("r\t--no-console\t--system\tsc.exe\tstart\tEventLog", true);
         }
+        if (display().workstation == 1 && display().services == 3 && signalled(u"\\BaseNamedObjects\\SC_AutoStartComplete")) {
+            display().workstation = 2;
+            run_program("r\t--no-console\t--system\tsc.exe\tstart\tLanmanWorkstation", true);
+        }
         if (logon > 0 && kill(logon, 0) != 0) {
             logon = -1;
             display().accounts = kAccountsReady;
@@ -1021,6 +1025,11 @@ bool want_services() {
     u32 none = 0;
     if (display().services.compare_exchange_strong(none, 1)) display().ev.notify_all();
     return true;
+}
+
+void want_workstation() {
+    u32 none = 0;
+    if (display().workstation.compare_exchange_strong(none, 1)) display().ev.notify_all();
 }
 
 void want_event_log() {

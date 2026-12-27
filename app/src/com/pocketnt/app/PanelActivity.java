@@ -7,9 +7,11 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.hardware.input.InputManager;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,6 +27,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -97,6 +100,8 @@ abstract class PanelActivity extends Activity implements Link.Listener {
     @Override
     protected void onStart() {
         super.onStart();
+        getSystemService(InputManager.class).registerInputDeviceListener(devices, null);
+        matchCapture();
         shown = true;
         if (panel != null) {
             panel.setSmoothWhenZoomed(savedSmoothZoom());
@@ -106,6 +111,7 @@ abstract class PanelActivity extends Activity implements Link.Listener {
 
     @Override
     protected void onStop() {
+        getSystemService(InputManager.class).unregisterInputDeviceListener(devices);
         super.onStop();
         shown = false;
         onSize();
@@ -129,6 +135,65 @@ abstract class PanelActivity extends Activity implements Link.Listener {
         session.nowAt(this);
         session.sendClipboard();
         if (link() != null) link().focus();
+        matchCapture();
+    }
+
+    // ---- A mouse or trackpad for Windows alone ----
+
+    private TextView captureButton;
+
+    private boolean wantsCapture() {
+        return getSharedPreferences("app", MODE_PRIVATE).getBoolean("capture", false);
+    }
+
+    /** Android gives the pointer to one window that has the focus, and takes it back with the focus. */
+    private void matchCapture() {
+        if (panel == null) return;
+        boolean on = wantsCapture() && hasWindowFocus() && bar.getVisibility() != View.VISIBLE && hasMouse();
+        if (on && !panel.hasPointerCapture()) {
+            // From 17 on Android makes a mouse out of a trackpad, unless asked for its fingers.
+            if (Build.VERSION.SDK_INT >= 37) panel.requestPointerCapture(View.POINTER_CAPTURE_MODE_ABSOLUTE);
+            else panel.requestPointerCapture();
+        } else if (!on && panel.hasPointerCapture()) panel.releasePointerCapture();
+        if (captureButton == null) return;
+        captureButton.setVisibility(hasMouse() ? View.VISIBLE : View.GONE);
+        captureButton.setText(wantsCapture() ? "\u2713 " + getString(R.string.bar_capture) : getString(R.string.bar_capture));
+    }
+
+    // One that is connected while the desktop is there counts, too.
+    private final InputManager.InputDeviceListener devices = new InputManager.InputDeviceListener() {
+        @Override
+        public void onInputDeviceAdded(int id) {
+            matchCapture();
+        }
+
+        @Override
+        public void onInputDeviceRemoved(int id) {
+            matchCapture();
+        }
+
+        @Override
+        public void onInputDeviceChanged(int id) {
+            matchCapture();
+        }
+    };
+
+    private static boolean hasMouse() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null && !d.isVirtual() && (d.supportsSource(InputDevice.SOURCE_MOUSE) || d.supportsSource(InputDevice.SOURCE_TOUCHPAD))) return true;
+        }
+        return false;
+    }
+
+    protected void addCaptureButton() {
+        captureButton = (TextView) barButton(R.string.bar_capture, () -> {
+            boolean on = !wantsCapture();
+            getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean("capture", on).apply();
+            matchCapture();
+            Toast.makeText(this, on ? R.string.capture_on : R.string.capture_off, Toast.LENGTH_LONG).show();
+        });
+        matchCapture();
     }
 
     /** What is typed on a keyboard is for Windows, also when a button had the focus or nothing had. */
@@ -227,6 +292,36 @@ abstract class PanelActivity extends Activity implements Link.Listener {
         return (int) Math.max(0, Math.ceil(r - Math.sqrt(r * r - up * up) - 12 * unit));
     }
 
+    // ---- The camera and Android's gesture bar ----
+
+    private Insets clear = Insets.NONE;  // what the panel leaves free, if the user wants so
+    private int beside;                  // and what it leaves free at the left and the right for another reason
+
+    protected boolean staysClear() {
+        return getSharedPreferences("app", MODE_PRIVATE).getBoolean("stay clear", false);
+    }
+
+    protected void keepClear(WindowInsets in) {
+        clear = in == null || !staysClear() ? Insets.NONE : Insets.max(in.getInsets(WindowInsets.Type.displayCutout()),
+                Insets.of(0, 0, 0, in.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom));
+        placePanel(beside);
+    }
+
+    /** Puts the panel where it is to be. False if it was there already. */
+    protected boolean placePanel(int beside) {
+        this.beside = beside;
+        FrameLayout.LayoutParams at = (FrameLayout.LayoutParams) panel.getLayoutParams();
+        int left = clear.left + beside, right = clear.right + beside;
+        if (Math.abs(at.leftMargin - left) <= 4 && Math.abs(at.rightMargin - right) <= 4 && at.topMargin == clear.top && at.bottomMargin == clear.bottom) return false;
+        at.setMargins(left, clear.top, right, clear.bottom);
+        // Later: this can be within a layout, as when the phone is turned, which would forget it.
+        panel.post(() -> {
+            panel.setLayoutParams(at);
+            panel.post(this::onSize);
+        });
+        return true;
+    }
+
     // ---- The panel ----
 
     protected void showPanel() {
@@ -292,9 +387,10 @@ abstract class PanelActivity extends Activity implements Link.Listener {
 
         MouseDock dock = new MouseDock(this, panel);
         mouseDock = dock;
-        FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        mp.bottomMargin = dp(12);
-        frame.addView(dock, mp);
+        frame.addView(dock, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.TOP));
+        frame.addOnLayoutChangeListener((v, l, t, right, b, ol, ot, oldRight, ob) -> {
+            if (right - l != oldRight - ol || b - t != ob - ot) dock.post(dock::place);
+        });
         dock.setVisibility(View.GONE);
 
         panel.onKeyboard(height -> {
@@ -307,6 +403,15 @@ abstract class PanelActivity extends Activity implements Link.Listener {
         panel.onMouseMode(this::refreshMouseDock);
         refreshMouseDock();
 
+        frame.setOnApplyWindowInsetsListener((v, in) -> {
+            // The camera can cover the handle even when Windows uses the whole screen.
+            int left = in.getInsets(WindowInsets.Type.displayCutout()).left;
+            handle.setTranslationX(left);
+            all.setTranslationX(left);
+            if (hint != null) hint.setTranslationX(left);
+            keepClear(in);
+            return v.onApplyWindowInsets(in);
+        });
         getWindow().setDecorFitsSystemWindows(false);
         setContentView(frame);
         hideSystemBars();
@@ -319,6 +424,7 @@ abstract class PanelActivity extends Activity implements Link.Listener {
 
     protected void showBar(boolean on) {
         bar.setVisibility(on ? View.VISIBLE : View.GONE);
+        matchCapture();
         if (!on) return;
         if (hint != null) ((ViewGroup) hint.getParent()).removeView(hint);
         hint = null;
@@ -343,10 +449,8 @@ abstract class PanelActivity extends Activity implements Link.Listener {
         String shown = sep >= 0 ? program.substring(sep + 1) : program;
         boolean hasPath = program.length() > 3 && program.charAt(1) == ':' && (program.charAt(2) == '\\' || program.charAt(2) == '/');
         AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle(R.string.x86_title).setMessage(getString(R.string.x86_about, shown))
-                .setPositiveButton(android.R.string.ok, null);
-        if (hasPath) {
-            d.setNeutralButton(R.string.x86_unpack, (dlg, which) -> Programs.unpack(this, session.kernel.root(), program));
-        }
+                .setNegativeButton(R.string.close, null);
+        if (hasPath) d.setPositiveButton(R.string.x86_unpack, (dlg, which) -> Programs.unpack(this, session.kernel.root(), program));
         d.show();
     }
 
@@ -362,6 +466,7 @@ abstract class PanelActivity extends Activity implements Link.Listener {
         t.setOnClickListener(v -> showBar(true));
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL);
         at.leftMargin = dp(28);
+        t.setTranslationX(handle.getTranslationX());
         ((ViewGroup) panel.getParent()).addView(t, at);
         hint = t;
         main.postDelayed(() -> t.setVisibility(View.GONE), 15000);
@@ -403,7 +508,27 @@ abstract class PanelActivity extends Activity implements Link.Listener {
 
     private void refreshMouseDock() {
         if (mouseDock == null || panel == null) return;
-        mouseDock.setVisibility(panel.mouseMode() && !keyboardShown ? View.VISIBLE : View.GONE);
+        mouseDock.setVisibility(panel.mouseMode() && wantsDock() && !keyboardShown ? View.VISIBLE : View.GONE);
+        if (dockButton == null) return;
+        dockButton.setVisibility(panel.mouseMode() ? View.VISIBLE : View.GONE);
+        dockButton.setText(wantsDock() ? "\u2713 " + getString(R.string.mouse_dock) : getString(R.string.mouse_dock));
+    }
+
+    private TextView dockButton;
+
+    private boolean wantsDock() {
+        return getSharedPreferences("app", MODE_PRIVATE).getBoolean("dock shown", true);
+    }
+
+    /** Shows or hides the buttons of the virtual mouse, whose gestures do without them. It is there while that mouse is on. */
+    protected void addDockButton() {
+        dockButton = (TextView) barButton(R.string.mouse_dock, () -> {
+            boolean on = !wantsDock();
+            getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean("dock shown", on).apply();
+            refreshMouseDock();
+            if (!on) Toast.makeText(this, R.string.mouse_dock_off, Toast.LENGTH_LONG).show();
+        });
+        refreshMouseDock();
     }
 
     // ---- What the session tells us (on the link's thread) ----

@@ -980,7 +980,9 @@ NTSYS(NtShutdownSystem) {
 NTSYS(NtInitializeRegistry) { return st::SUCCESS; }
 NTSYS(NtSetUuidSeed) { return st::SUCCESS; }
 NTSYS(NtLoadDriver) {
-    PN_INFO("[system] no driver %s", narrow(read_ustr(c.arg(0))).c_str());
+    std::u16string name = read_ustr(c.arg(0));
+    if (upcase(name).ends_with(u"\\MRXSMB")) return st::SUCCESS;  // the kernel has what there is of it (nt/file.cpp)
+    PN_INFO("[system] no driver %s", narrow(name).c_str());
     return st::OBJECT_NAME_NOT_FOUND;
 }
 NTSYS(NtUnloadDriver) { return st::OBJECT_NAME_NOT_FOUND; }

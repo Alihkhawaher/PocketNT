@@ -32,6 +32,11 @@ result() {  # name, what is wrong
         fail=$((fail + 1))
     fi
 }
+# With the virtual mouse a tap is not where the finger is, and nothing below would hit.
+if adb shell "run-as $ID sh -c 'cat shared_prefs/*.xml'" | grep '"mouse mode" value="true"' >/dev/null; then
+    echo "The virtual mouse is on in $ID: turn it off (Mouse in the menu)"
+    exit 1
+fi
 # Whether the app says something like this within so many seconds.
 wait_for() {
     for ((i = 0; i < $2; i++)); do

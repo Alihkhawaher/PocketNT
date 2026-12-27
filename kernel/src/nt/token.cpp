@@ -100,6 +100,9 @@ std::vector<Group> account_groups(Account a) {
     constexpr u32 on = 7;  // MANDATORY | ENABLED_BY_DEFAULT | ENABLED
     std::vector<Group> g = {{1, 1, {0}, on}, {5, 1, {11}, on}, {5, 2, {32, 545}, on}};
     if (a == Account::User || a == Account::System) g.push_back({5, 2, {32, 544}, on | 8});
+    // Services that Windows runs as NetworkService or LocalService have this account here (registry.cpp), and still make
+    // objects that belong to theirs.
+    if (a == Account::System) g.push_back({5, 1, {20}, on | 8}), g.push_back({5, 1, {19}, on | 8});
     if (a == Account::User) g.push_back({5, 1, {4}, on});
     g.push_back({2, 1, {0}, on});       // LOCAL
     g.push_back({5, 3, {5, 0, static_cast<u32>(logon_id(a))}, on | 0xC0000000});

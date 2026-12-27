@@ -78,13 +78,14 @@ void reap(std::shared_ptr<Process> proc, std::shared_ptr<Thread> th) {
     if (reported && console_enabled()) console_set_cursor(m.cursor_x, m.cursor_y);
     std::lock_guard lk(wait_mutex());
     u32 status = proc->exit_status;
-    if (status == st::PENDING) status = reported ? m.status : 0xC0000005;  // it died without a word
+    bool assumed = status == st::PENDING && !reported;
+    if (status == st::PENDING) status = reported ? m.status : 0xC0000005;
     proc->exit_status = status;
     th->exit_status = status;
     th->exited = true;
     ::close(proc->ctl);
     proc->ctl = -1;
-    PN_INFO("[process] child %d exited with 0x%x", proc->host_pid, status);
+    PN_INFO("[process] child %d exited with 0x%x%s", proc->host_pid, status, assumed ? " (assumed: no valid exit report)" : "");
     wake_waiters();
 }
 
