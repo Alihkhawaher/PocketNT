@@ -27,7 +27,7 @@
 
     <!-- Setup: the file -->
     <string name="get_title">الحصول على ويندوز 11</string>
-    <string name="get_about">Windows 11 Pro %1$s لمعالجات Arm،‏ %2$s.</string>
+    <string name="get_about">Windows 11 Pro %1$s لمعالجات Arm،‏ %2$s. هذا هو الإصدار الذي صُمم له PocketNT.</string>
     <string name="get_change">تغيير اللغة</string>
     <string name="get_download">التنزيل من مايكروسوفت</string>
     <string name="get_download_about">%1$s، يُفضّل عبر Wi-Fi</string>
@@ -76,10 +76,10 @@
 
     <!-- Setup: what can go wrong -->
     <string name="error_connection">لا يوجد اتصال بخادم مايكروسوفت. ما نُزّل محفوظ.</string>
-    <string name="error_gone">لم تعد مايكروسوفت تقدم هذا الملف. جرّب الإصدار الآخر أدناه، أو استخدم ملف ESD إن كان لديك.</string>
+    <string name="error_gone">لم تعد مايكروسوفت تقدم هذا الملف. قد يعرف إصدار أحدث من PocketNT من أين يُنزَّل غيره. وإن كان لديك ملف ESD فيمكنك استخدامه.</string>
     <string name="error_space">المساحة غير كافية: المطلوب %1$s والمتاح %2$s.</string>
     <string name="error_space_button">إعدادات التخزين</string>
-    <string name="error_other_file">لا يستطيع PocketNT استخدام هذا الملف. يحتاج إلى ملف ESD لويندوز 11 %1$s أو %2$s لمعالجات Arm، بالإنجليزية أو الصينية المبسطة؛ وعنوانه في \"نسخ الرابط\".</string>
+    <string name="error_other_file">لا يستطيع PocketNT استخدام هذا الملف. يحتاج إلى ملف ESD لويندوز 11 %1$s لمعالجات Arm، بالإنجليزية أو الصينية المبسطة؛ وعنوانه في \"نسخ الرابط\".</string>
     <string name="error_damaged">الملف تالف. نزّله مرة أخرى.</string>
     <string name="error_open">لا يمكن فتح الملف.</string>
     <string name="error_no_chooser">لا يوجد على هذا الهاتف تطبيق لاختيار الملفات.</string>
@@ -226,8 +226,8 @@
     <string name="apps_pinned">المثبتة</string>
     <string name="apps_all">الكل</string>
     <string name="apps_desktop">سطح المكتب</string>
-    <string name="apps_off">هل تريد إيقاف Windows؟ سيضيع ما لم تحفظه البرامج.</string>
-    <string name="apps_none">تظهر البرامج هنا بعد تشغيل سطح مكتب Windows مرة واحدة.</string>
+    <string name="apps_off">هل تريد إيقاف ويندوز؟ سيضيع ما لم تحفظه البرامج.</string>
+    <string name="apps_none">تظهر البرامج هنا بعد تشغيل سطح مكتب ويندوز مرة واحدة.</string>
     <string name="language_name">العربية</string>
     <string name="language_app">لغة التطبيق</string>
     <string name="language_phone">مثل لغة الهاتف</string>
