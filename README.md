@@ -2,6 +2,15 @@
 
 # PocketNT
 
+> [!IMPORTANT]
+> **This copy is no longer maintained. Please use the original project, [everettjf/PocketNT](https://github.com/everettjf/PocketNT).**
+> PocketNT has matured, and our changes are part of it ([pull requests](https://github.com/everettjf/PocketNT/pulls?q=is%3Apr+author%3AAlihkhawaher)).
+>
+> [Download the official app](https://github.com/everettjf/PocketNT/releases/latest) · [pocketnt.com](https://pocketnt.com) · [Software that runs](https://pocketnt.com/software) ·
+> Videos: [from the download of Windows to its desktop](https://youtu.be/SWrLO1bKi5s), [x64 programs](https://youtu.be/5ws9RY33JBY)
+>
+> What follows is kept as the source of our earlier builds.
+
 > **This branch is a modified build of PocketNT 0.1.6, changed by Technlov (technlov.com) on 26 December 2026. It is not an official
 > release.** It is the source of the app "PocketNT (Technlov)" 0.1.6.2: support for GPUs with Vulkan 1.1, smooth video in Chrome, the
 > app in Arabic, and an Arabic Windows (24H2 tested, 26H2 not yet), all under the same license, GPL-3.0. The changes were offered to PocketNT from the branch `old-phones`. For the app itself
